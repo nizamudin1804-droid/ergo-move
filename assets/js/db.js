@@ -1,0 +1,592 @@
+﻿/**
+ * Ergo Move Cloud Database & Synchronization Layer
+ * Real-time synchronization across Mobile, Laptop, and Tablet devices
+ * Powered by Firebase Realtime Database REST API with localStorage fallback
+ */
+
+(function(window) {
+  'use strict';
+
+  const DEFAULT_DOCTORS = [
+    {
+      id: 'dr-elena',
+      name: 'Dr. Elena Vance, DPT, OCS',
+      title: 'Head of Orthopedic & Spinal Rehabilitation',
+      specialty: 'Orthopedic & Spinal Rehabilitation',
+      status: 'On Duty',
+      patients: 0,
+      sessions: 0,
+      rating: 4.9,
+      initials: 'EV',
+      color: '#0d9488',
+      desc: '15+ Yrs experience - Board Certified Orthopedic Specialist (OCS). Fellowship in Spinal Manual Therapy.',
+      location: 'Central Clinic'
+    },
+    {
+      id: 'marcus',
+      name: 'Dr. Marcus Cole, DPT, SCS',
+      title: 'Sports Medicine & Performance Specialist',
+      specialty: 'Sports Injury & Musculoskeletal Rehab',
+      status: 'On Duty',
+      patients: 0,
+      sessions: 0,
+      rating: 4.8,
+      initials: 'MC',
+      color: '#0891b2',
+      desc: '12+ Yrs experience - Sports Certified Specialist (SCS). Former sports physio for elite track & athletics.',
+      location: 'Sports Wing'
+    },
+    {
+      id: 'dr-priya',
+      name: 'Dr. Priya Sharma, DPT, NCS',
+      title: 'Neurological & Post-Surgical Lead',
+      specialty: 'Neurological & Post-Surgical Rehabilitation',
+      status: 'On Leave',
+      patients: 0,
+      sessions: 0,
+      rating: 4.9,
+      initials: 'PS',
+      color: '#7c3aed',
+      desc: '10+ Yrs experience - Neurologic Certified Specialist (NCS). BPPV vertigo, stroke recovery, and inner-ear balance.',
+      location: 'Central Clinic'
+    },
+    {
+      id: 'dr-james',
+      name: 'Dr. James Liu, DPT',
+      title: 'Pediatric & Geriatric Physical Therapy',
+      specialty: 'Pediatric & Geriatric Physical Therapy',
+      status: 'On Duty',
+      patients: 0,
+      sessions: 0,
+      rating: 4.7,
+      initials: 'JL',
+      color: '#f97316',
+      desc: '8+ Yrs experience - Posture correction, ergonomic desk rehab, and geriatric mobility preservation.',
+      location: 'Central Clinic'
+    }
+  ];
+
+  const DEFAULT_SERVICES = [
+    { name: 'Comprehensive Biomechanical Assessment', price: 'PKR 27,000', duration: '60 Min', sessions: 0, color: '#0d9488', icon: 'fa-stethoscope' },
+    { name: 'Orthopedic Rehabilitation & Manual Therapy', price: 'PKR 27,000', duration: '50 Min', sessions: 0, color: '#0891b2', icon: 'fa-bone' },
+    { name: 'Spinal Decompression & Lumbar Therapy', price: 'PKR 22,000', duration: '45 Min', sessions: 0, color: '#7c3aed', icon: 'fa-user-nurse' },
+    { name: 'Sports Injury Recovery & Conditioning', price: 'PKR 18,000', duration: '40 Min', sessions: 0, color: '#f97316', icon: 'fa-running' },
+    { name: 'Post-Surgical Orthopedic Care', price: 'PKR 32,000', duration: '55 Min', sessions: 0, color: '#ef4444', icon: 'fa-procedures' },
+    { name: 'Dry Needling & Myofascial Release', price: 'PKR 15,000', duration: '30 Min', sessions: 0, color: '#14b8a6', icon: 'fa-syringe' },
+    { name: 'Ultrasound & Electrotherapy Modalities', price: 'PKR 12,000', duration: '25 Min', sessions: 0, color: '#0284c7', icon: 'fa-wave-square' },
+    { name: 'Pediatric & Posture Physio', price: 'PKR 20,000', duration: '40 Min', sessions: 0, color: '#a855f7', icon: 'fa-child' }
+  ];
+
+  const DEFAULT_APPOINTMENTS = [];
+  const DEFAULT_PATIENTS = [];
+  const DEFAULT_PAYMENTS = [];
+  const DEFAULT_MESSAGES = [];
+
+  // Live Firebase Realtime Database URL for Ergo Move Clinic
+  const DEFAULT_CLOUD_DB_BASE = 'https://ergo-move-clinic-default-rtdb.firebaseio.com';
+
+  function normalizeCloudUrl(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    return raw.trim().replace(/\/+$/, '').replace(/\.json$/i, '');
+  }
+
+  function normalizeList(val) {
+    if (Array.isArray(val)) return val.filter(Boolean);
+    if (val && typeof val === 'object') return Object.values(val).filter(Boolean);
+    return [];
+  }
+
+  const DB = {
+    isOnline: navigator.onLine,
+    cloudStatus: 'connecting', // 'connecting' | 'connected' | 'error'
+    lastCloudError: '',
+    lastSyncedAt: null,
+    _pollingTimer: null,
+
+    data: {
+      appointments: [],
+      patients: [],
+      doctors: [],
+      services: [],
+      payments: [],
+      messages: [],
+      notifications: [],
+      settings: {
+        adminEmail: 'nizamudin1804@gmail.com',
+        adminPassword: 'admin123',
+        clinicName: 'Ergo Move Physiotherapy Clinic',
+        clinicPhone: '+92 300 555 7497',
+        clinicAddress: '450 Health Sciences Parkway, Suite 300'
+      }
+    },
+
+    listeners: [],
+    statusListeners: [],
+
+    getCloudUrl: function() {
+      try {
+        const override = localStorage.getItem('em_cloud_db_url');
+        const cleaned = normalizeCloudUrl(override);
+        if (cleaned && cleaned !== 'https://ergomove-clinic-default-rtdb.firebaseio.com') {
+          return cleaned;
+        }
+      } catch (e) {}
+      return normalizeCloudUrl(DEFAULT_CLOUD_DB_BASE);
+    },
+
+    setCloudUrl: async function(newUrl) {
+      const cleaned = normalizeCloudUrl(newUrl);
+      if (cleaned) {
+        localStorage.setItem('em_cloud_db_url', cleaned);
+      } else {
+        localStorage.removeItem('em_cloud_db_url');
+      }
+      return await this.syncFromCloud();
+    },
+
+    testCloudConnection: async function(urlToTest) {
+      const base = normalizeCloudUrl(urlToTest || this.getCloudUrl());
+      if (!base || !base.startsWith('http')) {
+        return { ok: false, status: 0, error: 'Invalid database URL' };
+      }
+      try {
+        const res = await fetch(`${base}/ergomove.json`, {
+          method: 'GET',
+          headers: { 'Accept': 'application/json' }
+        });
+        if (!res.ok) {
+          return {
+            ok: false,
+            status: res.status,
+            error: res.status === 404
+              ? 'Database not found (404). Create Realtime Database in Firebase Console first.'
+              : `HTTP Error ${res.status}`
+          };
+        }
+        return { ok: true, status: res.status, error: '' };
+      } catch (err) {
+        return { ok: false, status: 0, error: err.message || 'Network/CORS error' };
+      }
+    },
+
+    subscribe: function(callback) {
+      if (typeof callback === 'function') {
+        this.listeners.push(callback);
+      }
+    },
+
+    subscribeStatus: function(callback) {
+      if (typeof callback === 'function') {
+        this.statusListeners.push(callback);
+        try {
+          callback({
+            status: this.cloudStatus,
+            error: this.lastCloudError,
+            lastSyncedAt: this.lastSyncedAt,
+            url: this.getCloudUrl()
+          });
+        } catch (e) {}
+      }
+    },
+
+    notifyListeners: function(collectionName) {
+      this.listeners.forEach(cb => {
+        try { cb(collectionName, this.data); } catch (e) { console.error(e); }
+      });
+    },
+
+    notifyStatus: function() {
+      const payload = {
+        status: this.cloudStatus,
+        error: this.lastCloudError,
+        lastSyncedAt: this.lastSyncedAt,
+        url: this.getCloudUrl()
+      };
+      this.statusListeners.forEach(cb => {
+        try { cb(payload); } catch (e) {}
+      });
+    },
+
+    init: async function() {
+      this.hydrateFromLocal();
+
+      try {
+        await this.syncFromCloud();
+      } catch (err) {
+        console.warn('[ErgoMove DB] Cloud sync initial load failed, using local fallback:', err.message);
+      }
+
+      this.startRealtimePolling();
+      return this.data;
+    },
+
+    hydrateFromLocal: function() {
+      try {
+        const storedAppts = localStorage.getItem('em_appointments');
+        this.data.appointments = storedAppts ? JSON.parse(storedAppts) : [...DEFAULT_APPOINTMENTS];
+
+        const storedDocs = localStorage.getItem('em_doctors');
+        this.data.doctors = storedDocs ? JSON.parse(storedDocs) : [...DEFAULT_DOCTORS];
+
+        const storedPats = localStorage.getItem('em_patients');
+        this.data.patients = storedPats ? JSON.parse(storedPats) : [...DEFAULT_PATIENTS];
+
+        const storedServs = localStorage.getItem('em_services');
+        this.data.services = storedServs ? JSON.parse(storedServs) : [...DEFAULT_SERVICES];
+
+        const storedPays = localStorage.getItem('em_payments');
+        this.data.payments = storedPays ? JSON.parse(storedPays) : [...DEFAULT_PAYMENTS];
+
+        const storedMsgs = localStorage.getItem('em_messages');
+        this.data.messages = storedMsgs ? JSON.parse(storedMsgs) : [...DEFAULT_MESSAGES];
+
+        const storedSettings = localStorage.getItem('em_settings');
+        if (storedSettings) {
+          this.data.settings = Object.assign({}, this.data.settings, JSON.parse(storedSettings));
+        }
+
+        const storedNotifs = localStorage.getItem('em_notifications');
+        this.data.notifications = storedNotifs ? JSON.parse(storedNotifs) : [];
+      } catch (e) {
+        console.error('Error hydrating from local storage:', e);
+      }
+    },
+
+    saveToLocal: function(collection) {
+      try {
+        if (!collection || collection === 'appointments') localStorage.setItem('em_appointments', JSON.stringify(this.data.appointments));
+        if (!collection || collection === 'doctors') localStorage.setItem('em_doctors', JSON.stringify(this.data.doctors));
+        if (!collection || collection === 'patients') localStorage.setItem('em_patients', JSON.stringify(this.data.patients));
+        if (!collection || collection === 'services') localStorage.setItem('em_services', JSON.stringify(this.data.services));
+        if (!collection || collection === 'payments') localStorage.setItem('em_payments', JSON.stringify(this.data.payments));
+        if (!collection || collection === 'messages') localStorage.setItem('em_messages', JSON.stringify(this.data.messages));
+        if (!collection || collection === 'settings') localStorage.setItem('em_settings', JSON.stringify(this.data.settings));
+        if (!collection || collection === 'notifications') localStorage.setItem('em_notifications', JSON.stringify(this.data.notifications));
+      } catch (e) {
+        console.warn('Local storage save error:', e);
+      }
+    },
+
+    syncFromCloud: async function() {
+      const cloudBase = this.getCloudUrl();
+      if (!cloudBase) {
+        this.cloudStatus = 'error';
+        this.lastCloudError = 'No cloud database URL configured';
+        this.notifyStatus();
+        return false;
+      }
+
+      const url = `${cloudBase}/ergomove.json`;
+      let response;
+      try {
+        response = await fetch(url, {
+          method: 'GET',
+          headers: { 'Accept': 'application/json' },
+          cache: 'no-store'
+        });
+      } catch (netErr) {
+        this.cloudStatus = 'error';
+        this.lastCloudError = netErr.message || 'Network error';
+        this.notifyStatus();
+        throw netErr;
+      }
+
+      if (!response.ok) {
+        this.cloudStatus = 'error';
+        this.lastCloudError = response.status === 404
+          ? 'Firebase database not found (404)'
+          : `HTTP ${response.status}`;
+        this.notifyStatus();
+        throw new Error('Cloud DB HTTP Error: ' + response.status);
+      }
+
+      const remote = await response.json();
+      this.cloudStatus = 'connected';
+      this.lastCloudError = '';
+      this.lastSyncedAt = new Date().toISOString();
+      this.notifyStatus();
+
+      if (!remote) {
+        await this.pushAllToCloud();
+        return true;
+      }
+
+      const isInit = Boolean(remote._initialized);
+
+      if (remote.appointments !== undefined || isInit) {
+        this.data.appointments = normalizeList(remote.appointments);
+        this.saveToLocal('appointments');
+      }
+      if (remote.doctors !== undefined) {
+        const docs = normalizeList(remote.doctors);
+        if (docs.length > 0) {
+          this.data.doctors = docs;
+          this.saveToLocal('doctors');
+        }
+      }
+      if (remote.patients !== undefined || isInit) {
+        this.data.patients = normalizeList(remote.patients);
+        this.saveToLocal('patients');
+      }
+      if (remote.services !== undefined) {
+        const srvs = normalizeList(remote.services);
+        if (srvs.length > 0) {
+          this.data.services = srvs;
+          this.saveToLocal('services');
+        }
+      }
+      if (remote.payments !== undefined || isInit) {
+        this.data.payments = normalizeList(remote.payments);
+        this.saveToLocal('payments');
+      }
+      if (remote.messages !== undefined || isInit) {
+        this.data.messages = normalizeList(remote.messages);
+        this.saveToLocal('messages');
+      }
+      if (remote.notifications !== undefined || isInit) {
+        this.data.notifications = normalizeList(remote.notifications);
+        this.saveToLocal('notifications');
+      }
+      if (remote.settings && typeof remote.settings === 'object') {
+        this.data.settings = Object.assign({}, this.data.settings, remote.settings);
+        this.saveToLocal('settings');
+      }
+
+      this.notifyListeners('all');
+      return true;
+    },
+
+    saveCollection: async function(collectionName) {
+      this.saveToLocal(collectionName);
+      this.notifyListeners(collectionName);
+
+      const cloudBase = this.getCloudUrl();
+      if (!cloudBase) return false;
+
+      try {
+        const url = `${cloudBase}/ergomove/${collectionName}.json`;
+        const val = this.data[collectionName];
+        const res = await fetch(url, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(val)
+        });
+        if (!res.ok) {
+          this.cloudStatus = 'error';
+          this.lastCloudError = `Save failed (HTTP ${res.status})`;
+          this.notifyStatus();
+          return false;
+        }
+        // Mark initialized so empty arrays sync across devices
+        await fetch(`${cloudBase}/ergomove/_initialized.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(true)
+        });
+        this.cloudStatus = 'connected';
+        this.lastCloudError = '';
+        this.lastSyncedAt = new Date().toISOString();
+        this.notifyStatus();
+        return true;
+      } catch (err) {
+        this.cloudStatus = 'error';
+        this.lastCloudError = err.message || 'Cloud push failed';
+        this.notifyStatus();
+        console.warn(`[ErgoMove DB] Could not push ${collectionName} to cloud:`, err.message);
+        return false;
+      }
+    },
+
+    pushAllToCloud: async function() {
+      const cloudBase = this.getCloudUrl();
+      if (!cloudBase) return false;
+
+      try {
+        const url = `${cloudBase}/ergomove.json`;
+        const res = await fetch(url, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            _initialized: true,
+            appointments: this.data.appointments,
+            doctors: this.data.doctors,
+            patients: this.data.patients,
+            services: this.data.services,
+            payments: this.data.payments,
+            messages: this.data.messages,
+            notifications: this.data.notifications,
+            settings: this.data.settings
+          })
+        });
+        if (!res.ok) {
+          this.cloudStatus = 'error';
+          this.lastCloudError = `HTTP ${res.status}`;
+          this.notifyStatus();
+          return false;
+        }
+        this.cloudStatus = 'connected';
+        this.lastCloudError = '';
+        this.lastSyncedAt = new Date().toISOString();
+        this.notifyStatus();
+        return true;
+      } catch (err) {
+        this.cloudStatus = 'error';
+        this.lastCloudError = err.message;
+        this.notifyStatus();
+        console.warn('[ErgoMove DB] Push all failed:', err.message);
+        return false;
+      }
+    },
+
+    startRealtimePolling: function() {
+      if (this._pollingTimer) clearInterval(this._pollingTimer);
+      this._pollingTimer = setInterval(async () => {
+        try {
+          await this.syncFromCloud();
+        } catch (e) {}
+      }, 4000);
+    },
+
+    addAppointment: async function(apptData) {
+      if (!apptData.id) {
+        apptData.id = 'EM-' + Math.floor(10000 + Math.random() * 90000);
+      }
+
+      // Pull latest cloud data before writing so other devices' appointments are not overwritten
+      try {
+        await Promise.race([
+          this.syncFromCloud(),
+          new Promise(resolve => setTimeout(resolve, 2500))
+        ]);
+      } catch (e) {}
+
+      if (!this.data.appointments.some(a => a.id === apptData.id)) {
+        this.data.appointments.unshift(apptData);
+      }
+
+      const existingPatIndex = this.data.patients.findIndex(
+        p => (apptData.phone && p.phone === apptData.phone) || (apptData.email && p.email === apptData.email)
+      );
+      if (existingPatIndex >= 0) {
+        this.data.patients[existingPatIndex].sessions = (this.data.patients[existingPatIndex].sessions || 1) + 1;
+        this.data.patients[existingPatIndex].diagnosis = apptData.painArea || this.data.patients[existingPatIndex].diagnosis;
+        this.data.patients[existingPatIndex].doctor = apptData.doctor || this.data.patients[existingPatIndex].doctor;
+        this.data.patients[existingPatIndex].lastVisit = apptData.datetime;
+      } else {
+        this.data.patients.unshift({
+          id: 'PT-' + String(this.data.patients.length + 1).padStart(3, '0'),
+          name: apptData.patient || apptData.name,
+          age: 32,
+          gender: 'Male',
+          phone: apptData.phone,
+          email: apptData.email,
+          diagnosis: apptData.painArea || 'Musculoskeletal Condition',
+          doctor: apptData.doctor,
+          sessions: 1,
+          status: 'Active',
+          registeredAt: new Date().toISOString()
+        });
+      }
+
+      const isCOD = (apptData.paymentMethod || apptData.payment) === 'Cash on Delivery';
+      this.data.payments.unshift({
+        id: 'TXN-' + Math.floor(1000 + Math.random() * 9000),
+        bookingId: apptData.id,
+        patient: apptData.patient || apptData.name,
+        service: apptData.service,
+        amount: apptData.amount || apptData.price || 'PKR 27,000',
+        method: apptData.paymentMethod || apptData.payment,
+        date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        status: isCOD ? 'Pending' : 'Paid'
+      });
+
+      this.data.notifications.unshift({
+        id: Date.now(),
+        title: 'New Booking: ' + apptData.id,
+        desc: `${apptData.patient || apptData.name} booked ${apptData.service} with ${apptData.doctor} (${apptData.paymentMethod || apptData.payment})`,
+        time: 'Just now',
+        read: false
+      });
+
+      await Promise.all([
+        this.saveCollection('appointments'),
+        this.saveCollection('patients'),
+        this.saveCollection('payments'),
+        this.saveCollection('notifications')
+      ]);
+
+      return apptData;
+    },
+
+    addMessage: async function(msgData) {
+      if (!msgData.id) {
+        msgData.id = 'MSG-' + Math.floor(100 + Math.random() * 900);
+      }
+
+      try {
+        await Promise.race([
+          this.syncFromCloud(),
+          new Promise(resolve => setTimeout(resolve, 2500))
+        ]);
+      } catch (e) {}
+
+      msgData.time = msgData.time || 'Just now';
+      msgData.status = msgData.status || 'Unread';
+      msgData.read = false;
+      this.data.messages.unshift(msgData);
+
+      this.data.notifications.unshift({
+        id: Date.now(),
+        title: 'New Message from ' + (msgData.name || msgData.from || 'Patient'),
+        desc: (msgData.message || msgData.msg || '').slice(0, 75),
+        time: 'Just now',
+        read: false
+      });
+
+      await Promise.all([
+        this.saveCollection('messages'),
+        this.saveCollection('notifications')
+      ]);
+
+      return msgData;
+    },
+
+    getDoctors: function() {
+      return this.data.doctors && this.data.doctors.length > 0 ? this.data.doctors : DEFAULT_DOCTORS;
+    },
+
+    updateDoctor: async function(index, docData) {
+      if (this.data.doctors[index]) {
+        this.data.doctors[index] = Object.assign({}, this.data.doctors[index], docData);
+        await this.saveCollection('doctors');
+        return this.data.doctors[index];
+      }
+      return null;
+    },
+
+    addDoctor: async function(docData) {
+      this.data.doctors.push(docData);
+      await this.saveCollection('doctors');
+      return docData;
+    },
+
+    getAdminSettings: function() {
+      return this.data.settings;
+    },
+
+    updateAdminPassword: async function(newPassword) {
+      this.data.settings.adminPassword = newPassword;
+      await this.saveCollection('settings');
+      return true;
+    }
+  };
+
+  window.ErgoDB = DB;
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => DB.init());
+  } else {
+    DB.init();
+  }
+
+})(window);

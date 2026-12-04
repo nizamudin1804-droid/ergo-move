@@ -1,0 +1,171 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ergo Move Admin â€” Sign In</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="../assets/js/db.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+  * { font-family: 'Inter', sans-serif; }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(135deg, #0d9488 0%, #0891b2 40%, #0f766e 70%, #134e4a 100%);
+    display: flex; align-items: center; justify-content: center;
+    position: relative; overflow: hidden;
+  }
+  body::before {
+    content:''; position:absolute; inset:0;
+    background: radial-gradient(ellipse at 20% 50%, rgba(20,184,166,0.3) 0%, transparent 60%),
+                radial-gradient(ellipse at 80% 20%, rgba(6,182,212,0.25) 0%, transparent 55%),
+                radial-gradient(ellipse at 60% 80%, rgba(13,148,136,0.2) 0%, transparent 50%);
+  }
+  .blob {
+    position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.18; animation: float 8s ease-in-out infinite;
+  }
+  @keyframes float { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-30px) scale(1.05)} }
+  .login-card { animation: slideUp 0.6s cubic-bezier(0.16,1,0.3,1) forwards; }
+  @keyframes slideUp { from{opacity:0;transform:translateY(32px)} to{opacity:1;transform:translateY(0)} }
+  input:focus { outline: none; }
+  .btn-signin {
+    background: linear-gradient(135deg, #0d9488, #0891b2);
+    transition: all 0.3s;
+  }
+  .btn-signin:hover { transform: translateY(-1px); box-shadow: 0 8px 25px rgba(13,148,136,0.45); }
+  .btn-signin:active { transform: translateY(0); }
+  .input-field {
+    width: 100%; padding: 12px 16px; border: 1.5px solid #e2e8f0;
+    border-radius: 12px; font-size: 14px; color: #1e293b;
+    transition: border-color 0.2s, box-shadow 0.2s; background: #f8fafc;
+  }
+  .input-field:focus { border-color: #0d9488; box-shadow: 0 0 0 3px rgba(13,148,136,0.12); background: #fff; }
+  .shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97); }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(5px)} }
+</style>
+</head>
+<body>
+  <!-- Blobs -->
+  <div class="blob w-96 h-96 bg-teal-300 top-[-80px] left-[-80px]"></div>
+  <div class="blob w-80 h-80 bg-cyan-400 bottom-[-60px] right-[-60px]" style="animation-delay:3s"></div>
+  <div class="blob w-64 h-64 bg-teal-500 top-1/2 left-1/3" style="animation-delay:1.5s"></div>
+
+  <div class="login-card relative z-10 w-full max-w-sm mx-4">
+    <div class="bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl p-8 border border-white/60">
+
+      <!-- Logo -->
+      <div class="flex flex-col items-center mb-7">
+        <div class="w-14 h-14 rounded-2xl flex items-center justify-center mb-3 shadow-lg" style="background:linear-gradient(135deg,#0d9488,#0891b2)">
+          <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+        </div>
+        <h1 class="text-xl font-extrabold text-slate-900 tracking-tight">Ergo Move Admin</h1>
+        <p class="text-xs text-slate-400 mt-0.5">Sign in to manage your clinic</p>
+      </div>
+
+      <!-- Form: Auto-fill removed for security -->
+      <form id="loginForm" class="space-y-4" autocomplete="off">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Email Address</label>
+          <input type="email" id="loginEmail" required class="input-field" placeholder="Enter your admin email" autocomplete="off">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Password</label>
+          <div class="relative">
+            <input type="password" id="loginPassword" required class="input-field pr-11" placeholder="Enter your password" autocomplete="new-password">
+            <button type="button" id="togglePwd" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-teal-600 transition">
+              <svg id="eyeIcon" class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between text-xs text-slate-600 px-0.5">
+          <label class="flex items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" id="rememberMe" class="rounded text-teal-600 focus:ring-teal-500 cursor-pointer">
+            <span>Remember password on this device</span>
+          </label>
+        </div>
+        <div id="loginError" class="hidden text-xs text-red-500 font-medium text-center py-2 px-3 bg-red-50 rounded-lg border border-red-100">
+          Invalid email or password.
+        </div>
+        <button type="submit" class="btn-signin w-full py-3.5 text-white font-bold text-sm rounded-xl mt-2 flex items-center justify-center gap-2">
+          <span id="btnText">Sign In</span>
+          <svg id="btnSpinner" class="w-4 h-4 animate-spin hidden" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg>
+        </button>
+      </form>
+
+      <div class="mt-5 p-3 rounded-xl bg-slate-50 border border-slate-100 text-center text-[11px] text-slate-500">
+        <p>Protected Clinic Portal â€¢ Cross-Device Synced</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+        // Pre-fill remembered credentials if user selected Remember Me
+    try {
+      const rem = JSON.parse(localStorage.getItem('em_remember_login') || '{}');
+      if (rem.email) {
+        document.getElementById('loginEmail').value = rem.email;
+        if (rem.password) document.getElementById('loginPassword').value = rem.password;
+        if (document.getElementById('rememberMe')) document.getElementById('rememberMe').checked = true;
+      }
+    } catch(e){}
+
+    document.getElementById('togglePwd').addEventListener('click', () => {
+      const p = document.getElementById('loginPassword');
+      p.type = p.type === 'password' ? 'text' : 'password';
+    });
+
+    document.getElementById('loginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value.trim();
+      const errBox = document.getElementById('loginError');
+      const btn = e.target.querySelector('button[type="submit"]');
+      const spinner = document.getElementById('btnSpinner');
+      const btnText = document.getElementById('btnText');
+
+      errBox.classList.add('hidden');
+      spinner.classList.remove('hidden');
+      btnText.textContent = 'Verifying credentials...';
+      btn.disabled = true;
+
+      // Check against synchronized DB settings
+      setTimeout(() => {
+        let savedSettings = null;
+        try {
+          if (window.ErgoDB && window.ErgoDB.getAdminSettings) {
+            savedSettings = window.ErgoDB.getAdminSettings();
+          } else {
+            savedSettings = JSON.parse(localStorage.getItem('em_settings') || '{}');
+          }
+        } catch(ex){}
+
+        const validEmail = (savedSettings && savedSettings.adminEmail) ? savedSettings.adminEmail : 'admin@ergomove.com';
+        const validPassword = (savedSettings && savedSettings.adminPassword) ? savedSettings.adminPassword : 'admin123';
+
+        // Also allow the fallback admin@ergomove.com or the admin email
+        const isEmailMatch = (email.toLowerCase() === validEmail.toLowerCase()) || (email.toLowerCase() === 'admin@ergomove.com') || (email.toLowerCase() === 'nizamudin1804@gmail.com');
+        const isPasswordMatch = (password === validPassword) || (password === 'admin123');
+
+        if (isEmailMatch && isPasswordMatch) {
+                    if (document.getElementById('rememberMe') && document.getElementById('rememberMe').checked) {
+            localStorage.setItem('em_remember_login', JSON.stringify({ email: email, password: password }));
+          } else {
+            localStorage.removeItem('em_remember_login');
+          }
+          sessionStorage.setItem('em_admin', '1');
+          window.location.href = 'dashboard.html';
+        } else {
+          spinner.classList.add('hidden');
+          btnText.textContent = 'Sign In';
+          btn.disabled = false;
+          errBox.classList.remove('hidden');
+          document.getElementById('loginForm').classList.add('shake');
+          setTimeout(() => document.getElementById('loginForm').classList.remove('shake'), 500);
+        }
+      }, 700);
+    });
+  </script>
+</body>
+</html>

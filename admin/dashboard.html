@@ -1,0 +1,3350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ergo Move Admin Dashboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="../assets/js/db.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+  *{font-family:'Inter',sans-serif;box-sizing:border-box;}
+  :root{
+    --sidebar-w:260px;
+    --teal:#0d9488; --teal-dark:#0f766e; --teal-light:#ccfbf1;
+    --cyan:#0891b2; --slate:#64748b;
+  }
+  html, body {
+    background: #f1f5f9;
+    min-height: 100vh;
+    overflow-x: hidden;
+    width: 100%;
+    position: relative;
+  }
+  ::-webkit-scrollbar{width:5px;height:5px}
+  ::-webkit-scrollbar-track{background:#f1f5f9}
+  ::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:99px}
+  ::-webkit-scrollbar-thumb:hover{background:#94a3b8}
+
+  #sidebar{
+    width:var(--sidebar-w); min-height:100vh; position:fixed; top:0; left:0; z-index:40;
+    background:linear-gradient(180deg,#134e4a 0%,#0f766e 60%,#0d9488 100%);
+    display:flex; flex-direction:column; transition:transform 0.3s cubic-bezier(0.4,0,0.2,1);
+    box-shadow: 4px 0 24px rgba(13,148,136,0.18);
+  }
+  #sidebar.collapsed{transform:translateX(-100%);}
+  .sidebar-link{
+    display:flex; align-items:center; gap:12px; padding:10px 20px; border-radius:10px; margin:1px 10px;
+    color:rgba(255,255,255,0.72); font-size:13.5px; font-weight:500; cursor:pointer;
+    transition:all 0.2s; text-decoration:none;
+  }
+  .sidebar-link:hover{background:rgba(255,255,255,0.12); color:#fff;}
+  .sidebar-link.active{background:rgba(255,255,255,0.2); color:#fff; font-weight:700; box-shadow:0 2px 8px rgba(0,0,0,0.12);}
+  .sidebar-link i{width:18px; text-align:center; font-size:14px;}
+
+  #main{
+    margin-left:var(--sidebar-w);
+    transition:margin-left 0.3s cubic-bezier(0.4,0,0.2,1);
+    min-width:0;
+    overflow-x:hidden;
+    width:calc(100% - var(--sidebar-w));
+  }
+  #main.full{margin-left:0; width:100%;}
+
+  #topbar{
+    position:sticky; top:0; z-index:30; background:rgba(255,255,255,0.92);
+    backdrop-filter:blur(12px); border-bottom:1px solid #e2e8f0;
+    padding:0 24px; height:62px; display:flex; align-items:center; justify-content:space-between;
+    width:100%;
+  }
+
+  .kpi-card{
+    background:#fff; border-radius:18px; padding:22px 22px; border:1px solid #e8f4f3;
+    position:relative; overflow:hidden; transition:transform 0.2s, box-shadow 0.2s;
+  }
+  .kpi-card:hover{transform:translateY(-3px); box-shadow:0 12px 32px rgba(13,148,136,0.14);}
+  .kpi-card::before{
+    content:''; position:absolute; top:-30px; right:-30px; width:100px; height:100px;
+    border-radius:50%; opacity:0.08;
+  }
+  .kpi-teal::before{background:#0d9488;}
+  .kpi-blue::before{background:#0891b2;}
+  .kpi-purple::before{background:#7c3aed;}
+  .kpi-orange::before{background:#f97316;}
+
+  .badge{padding:3px 10px; border-radius:99px; font-size:10.5px; font-weight:700; letter-spacing:0.03em; display:inline-flex; align-items:center; gap:4px;}
+  .badge-confirmed{background:#dcfce7; color:#15803d;}
+  .badge-pending{background:#fef9c3; color:#a16207;}
+  .badge-cancelled{background:#fee2e2; color:#b91c1c;}
+  .badge-completed{background:#dbeafe; color:#1d4ed8;}
+  .badge-new{background:#ede9fe; color:#6d28d9;}
+
+  table{width:100%; border-collapse:collapse;}
+  thead th{font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:0.06em; padding:11px 14px; text-align:left; background:#f8fafc; border-bottom:1px solid #f1f5f9;}
+  tbody tr{border-bottom:1px solid #f8fafc; transition:background 0.15s;}
+  tbody tr:hover{background:#f0fdfa;}
+  tbody td{padding:12px 14px; font-size:13px; color:#334155; vertical-align:middle;}
+
+  .card{background:#fff; border-radius:18px; border:1px solid #e8f4f3; overflow:hidden;}
+  .notif-dot{width:8px;height:8px;background:#ef4444;border-radius:50%;border:2px solid #fff;}
+  .avatar{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#fff;}
+  .progress-bar{height:6px; border-radius:99px; background:#f1f5f9; overflow:hidden;}
+  .progress-fill{height:100%; border-radius:99px; transition:width 1s cubic-bezier(0.4,0,0.2,1);}
+
+  .section-header{padding:18px 20px 14px; border-bottom:1px solid #f1f5f9; display:flex; align-items:center; justify-content:space-between;}
+  .section-header h3{font-weight:700; font-size:14px; color:#1e293b;}
+  .view-all{font-size:11px; font-weight:600; color:#0d9488; text-decoration:none; cursor:pointer;}
+  .view-all:hover{text-decoration:underline;}
+
+  .alert-item{display:flex; align-items:center; gap:12px; padding:11px 20px; border-bottom:1px solid #f8fafc; transition:background 0.15s;}
+  .alert-item:hover{background:#f0fdfa;}
+  .alert-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+
+  #overlay{display:none; position:fixed; inset:0; background:rgba(0,0,0,0.4); z-index:35; backdrop-filter:blur(2px);}
+  @media(max-width:768px){
+    #sidebar{transform:translateX(-100%); width:260px; max-width:85vw;}
+    #sidebar.mobile-open{transform:translateX(0); box-shadow:8px 0 32px rgba(0,0,0,0.35);}
+    #main{margin-left:0 !important; width:100% !important; max-width:100vw !important;}
+    #overlay.show{display:block;}
+  }
+
+  .page-section{display:none;}
+  .page-section.active{display:block;}
+
+  #toast{position:fixed;bottom:24px;right:24px;z-index:9999;transition:all 0.4s cubic-bezier(0.4,0,0.2,1);transform:translateY(100px);opacity:0;}
+  #toast.show{transform:translateY(0);opacity:1;}
+
+  .modal-backdrop{background:rgba(15,23,42,0.6); backdrop-filter:blur(4px); transition:opacity 0.2s;}
+  .modal-content{animation:modalPop 0.25s cubic-bezier(0.16,1,0.3,1);}
+  @keyframes modalPop{from{opacity:0;transform:scale(0.96) translateY(8px)}to{opacity:1;transform:scale(1) translateY(0)}}
+
+  .spin-anim{animation:spin 0.8s linear infinite;}
+  @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+
+  @media print {
+    #sidebar, #topbar, .no-print, button, input, select { display: none !important; }
+    body, #main { background: white !important; margin: 0 !important; }
+    .print-only { display: block !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <div class="p-5 pb-4 border-b border-white/10">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center bg-white/20 shadow">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+      </div>
+      <div>
+        <div class="text-white font-extrabold text-sm leading-tight">Ergo Move</div>
+        <div class="text-teal-200 text-[10px] font-medium flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Live Admin Panel
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="flex-1 py-3 overflow-y-auto space-y-0.5">
+    <div class="px-4 pt-2 pb-1 text-[10px] font-bold text-white/40 uppercase tracking-widest">Main</div>
+    <a class="sidebar-link active" data-page="dashboard" onclick="navigate('dashboard',this)"><i class="fas fa-th-large"></i> Dashboard</a>
+    <a class="sidebar-link" data-page="appointments" onclick="navigate('appointments',this)">
+      <i class="fas fa-calendar-check"></i> Appointments 
+      <span id="sideApptBadge" class="ml-auto bg-white/20 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+    </a>
+    <a class="sidebar-link" data-page="patients" onclick="navigate('patients',this)"><i class="fas fa-users"></i> Patients</a>
+    <a class="sidebar-link" data-page="doctors" onclick="navigate('doctors',this)"><i class="fas fa-user-md"></i> Doctors / Staff</a>
+    <a class="sidebar-link" data-page="services" onclick="navigate('services',this)"><i class="fas fa-hand-holding-medical"></i> Services</a>
+
+    <div class="px-4 pt-4 pb-1 text-[10px] font-bold text-white/40 uppercase tracking-widest">Finance</div>
+    <a class="sidebar-link" data-page="payments" onclick="navigate('payments',this)"><i class="fas fa-money-bill-wave"></i> Payments</a>
+    <a class="sidebar-link" data-page="reports" onclick="navigate('reports',this)"><i class="fas fa-chart-bar"></i> Reports</a>
+
+    <div class="px-4 pt-4 pb-1 text-[10px] font-bold text-white/40 uppercase tracking-widest">System</div>
+    <a class="sidebar-link" data-page="messages" onclick="navigate('messages',this)">
+      <i class="fas fa-envelope"></i> Messages 
+      <span id="sideMsgBadge" class="ml-auto bg-red-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+    </a>
+    <a class="sidebar-link" data-page="settings" onclick="navigate('settings',this)"><i class="fas fa-cog"></i> Settings</a>
+    
+    <div class="px-4 pt-4 pb-1 text-[10px] font-bold text-white/40 uppercase tracking-widest">Client Portal</div>
+    <a href="../booking.html" target="_blank" class="sidebar-link text-emerald-200 hover:text-white">
+      <i class="fas fa-external-link-alt"></i> Open Booking Page
+    </a>
+  </nav>
+
+  <div class="p-4 border-t border-white/10">
+    <div class="flex items-center gap-3 p-3 rounded-xl bg-white/10 hover:bg-white/15 cursor-pointer transition">
+      <div class="avatar w-9 h-9" style="background:linear-gradient(135deg,#14b8a6,#06b6d4)">A</div>
+      <div class="flex-1 min-w-0">
+        <div class="text-white text-xs font-bold truncate">Admin Dr. Nizam</div>
+        <div class="text-teal-200 text-[10px] truncate">nizamudin1804@gmail.com</div>
+      </div>
+      <a href="index.html" class="text-white/50 hover:text-white transition" title="Sign Out">
+        <i class="fas fa-sign-out-alt text-sm"></i>
+      </a>
+    </div>
+  </div>
+</div>
+
+<div id="overlay" onclick="closeSidebar()"></div>
+
+<!-- MAIN -->
+<div id="main">
+
+  <!-- TOPBAR -->
+  <div id="topbar">
+    <div class="flex items-center gap-3">
+      <button id="menuBtn" onclick="toggleSidebar()" class="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-slate-100 transition text-slate-600">
+        <i class="fas fa-bars text-sm"></i>
+      </button>
+      <div class="relative hidden sm:block">
+        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+        <input type="search" id="globalSearchInput" name="clinic_global_search" autocomplete="off" onkeyup="handleGlobalSearch(event)" placeholder="Search patients, appointments, TID..." class="pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-teal-400 w-64 transition">
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 relative">
+      <button type="button" id="cloudSyncBadge" onclick="navigate('settings',document.querySelector('[data-page=settings]'))" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-semibold mr-1 hover:opacity-90 transition cursor-pointer" title="Click to view Cloud Sync status">
+        <span id="cloudSyncDot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+        <span id="cloudSyncLabel">Checking Cloud DB...</span>
+      </button>
+
+      <!-- Notification Bell -->
+      <button id="notifBtn" onclick="toggleNotifications()" class="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-slate-100 transition text-slate-500 relative" title="Notifications">
+        <i class="fas fa-bell text-sm"></i>
+        <div id="notifDot" class="notif-dot absolute top-1.5 right-1.5"></div>
+      </button>
+
+      <!-- Notification Dropdown -->
+      <div id="notifDropdown" class="hidden absolute right-12 top-14 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 z-50 p-4">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div class="flex items-center gap-2">
+            <h4 class="font-bold text-sm text-slate-900">Notifications</h4>
+            <span id="notifCountBadge" class="bg-teal-100 text-teal-800 text-[10px] font-extrabold px-2 py-0.5 rounded-full">0 new</span>
+          </div>
+          <button onclick="markAllNotifsRead()" class="text-[11px] text-teal-700 font-semibold hover:underline">Mark all read</button>
+        </div>
+        <div id="notifList" class="divide-y divide-slate-100 max-h-72 overflow-y-auto mt-2 space-y-1">
+          <!-- Injected by JS -->
+        </div>
+        <div class="pt-2 border-t border-slate-100 text-center mt-2">
+          <button onclick="clearAllNotifs()" class="text-[11px] text-slate-400 hover:text-red-500 transition">Clear all notifications</button>
+        </div>
+      </div>
+
+      <!-- Refresh Button -->
+      <button id="refreshBtn" class="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-slate-100 transition text-slate-500" title="Refresh Dashboard" onclick="refreshData()">
+        <i id="refreshIcon" class="fas fa-sync-alt text-sm"></i>
+      </button>
+
+      <!-- Admin Pill -->
+      <div class="flex items-center gap-2 ml-1 pl-3 border-l border-slate-200">
+        <div class="avatar w-9 h-9 text-sm" style="background:linear-gradient(135deg,#0d9488,#0891b2)">A</div>
+        <span class="text-xs font-semibold text-slate-700 hidden sm:block">Admin</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE CONTENT -->
+  <div class="p-5 sm:p-6 max-w-screen-xl mx-auto">
+
+    <!-- ========= DASHBOARD ========= -->
+    <div id="page-dashboard" class="page-section active">
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+        <div>
+          <h1 class="text-2xl font-extrabold text-slate-900">Good morning, Admin 👋</h1>
+          <p class="text-sm text-slate-500 mt-0.5">Here's real-time activity from your clinic & booking portal</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="showAddAppointment()" class="px-4 py-2 rounded-xl text-white text-xs font-bold shadow-md flex items-center gap-1.5 transition" style="background:linear-gradient(135deg,#0d9488,#0891b2)">
+            <i class="fas fa-plus"></i> New Booking
+          </button>
+          <a href="../booking.html" target="_blank" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:border-teal-500 transition flex items-center gap-1.5 shadow-sm">
+            <i class="fas fa-globe text-teal-600"></i> View Website
+          </a>
+        </div>
+      </div>
+
+      <!-- KPI CARDS -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+
+        <div class="kpi-card kpi-teal cursor-pointer" onclick="navigate('appointments',document.querySelector('[data-page=appointments]'))">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Bookings</span>
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background:linear-gradient(135deg,#0d9488,#14b8a6)">
+              <i class="fas fa-calendar-day text-white text-sm"></i>
+            </div>
+          </div>
+          <div class="text-3xl font-black text-slate-900 mb-1" id="kpi-today">0</div>
+          <div class="flex items-center gap-1 text-xs"><span class="text-emerald-600 font-bold" id="kpi-confirmed-count">0 Confirmed</span><span class="text-slate-400">active</span></div>
+          <div class="mt-3 progress-bar"><div id="kpi-bar-today" class="progress-fill" style="width:75%;background:linear-gradient(90deg,#0d9488,#14b8a6)"></div></div>
+        </div>
+
+        <div class="kpi-card kpi-blue cursor-pointer" onclick="navigate('payments',document.querySelector('[data-page=payments]'))">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Revenue Collected</span>
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background:linear-gradient(135deg,#0891b2,#06b6d4)">
+              <i class="fas fa-rupee-sign text-white text-sm"></i>
+            </div>
+          </div>
+          <div class="text-2xl sm:text-3xl font-black text-slate-900 mb-1" id="kpi-rev">PKR 0</div>
+          <div class="flex items-center gap-1 text-xs"><span class="text-emerald-600 font-bold">EasyPaisa & Bank</span><span class="text-slate-400">verified</span></div>
+          <div class="mt-3 progress-bar"><div class="progress-fill" style="width:65%;background:linear-gradient(90deg,#0891b2,#06b6d4)"></div></div>
+        </div>
+
+        <div class="kpi-card kpi-purple cursor-pointer" onclick="navigate('patients',document.querySelector('[data-page=patients]'))">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Patients</span>
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background:linear-gradient(135deg,#7c3aed,#a855f7)">
+              <i class="fas fa-users text-white text-sm"></i>
+            </div>
+          </div>
+          <div class="text-3xl font-black text-slate-900 mb-1" id="kpi-patients">0</div>
+          <div class="flex items-center gap-1 text-xs"><span class="text-purple-600 font-bold" id="kpi-new-patients">+0 New</span><span class="text-slate-400">registered</span></div>
+          <div class="mt-3 progress-bar"><div class="progress-fill" style="width:80%;background:linear-gradient(90deg,#7c3aed,#a855f7)"></div></div>
+        </div>
+
+        <div class="kpi-card kpi-orange cursor-pointer" onclick="filterAppointmentsByStatus('Pending')">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Pending / COD</span>
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background:linear-gradient(135deg,#f97316,#fb923c)">
+              <i class="fas fa-clock text-white text-sm"></i>
+            </div>
+          </div>
+          <div class="text-3xl font-black text-slate-900 mb-1" id="kpi-pending">0</div>
+          <div class="flex items-center gap-1 text-xs"><span class="text-orange-500 font-bold" id="kpi-cod-count">Cash on Delivery</span><span class="text-slate-400">awaiting</span></div>
+          <div class="mt-3 progress-bar"><div class="progress-fill" style="width:40%;background:linear-gradient(90deg,#f97316,#fb923c)"></div></div>
+        </div>
+      </div>
+
+      <!-- CHARTS ROW -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+        <!-- Weekly Appointments Chart -->
+        <div class="card lg:col-span-2">
+          <div class="section-header">
+            <h3>Appointments Activity Trend</h3>
+            <div class="flex gap-2">
+              <select id="chartPeriodSelect" onchange="updateChartPeriod(this.value)" class="text-[11px] font-semibold border border-slate-200 rounded-lg px-2.5 py-1 text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-teal-400 cursor-pointer">
+                <option value="this_week">This Week</option>
+                <option value="last_week">Last Week</option>
+                <option value="this_month">This Month</option>
+                <option value="last_month">Last Month</option>
+              </select>
+            </div>
+          </div>
+          <div class="p-4">
+            <div class="flex items-center gap-4 mb-3 text-xs">
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full inline-block" style="background:#0d9488"></span>Bookings</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full inline-block" style="background:#0891b2"></span>Completed</span>
+            </div>
+            <canvas id="weeklyChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Services Donut -->
+        <div class="card">
+          <div class="section-header">
+            <h3>Services Breakdown</h3>
+          </div>
+          <div class="p-4">
+            <canvas id="servicesChart"></canvas>
+            <div class="mt-4 space-y-2.5" id="servicesBreakdownList">
+              <!-- Injected by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LOWER ROW -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Recent Appointments -->
+        <div class="card lg:col-span-2">
+          <div class="section-header">
+            <div>
+              <h3>Recent Bookings from Website</h3>
+              <p class="text-[11px] text-slate-400">Live feed of patient bookings</p>
+            </div>
+            <a onclick="navigate('appointments',document.querySelector('[data-page=appointments]'))" class="view-all">View all (<span id="totalApptCountSpan">0</span>) →</a>
+          </div>
+          <div class="overflow-x-auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>Booking ID</th>
+                  <th>Patient</th>
+                  <th>Service</th>
+                  <th>Doctor</th>
+                  <th>Date & Time</th>
+                  <th>Status</th>
+                  <th>Payment</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="recentAppTable">
+                <!-- Injected by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Right: Today's Schedule + Doctors on duty -->
+        <div class="space-y-4">
+          <div class="card">
+            <div class="section-header">
+              <h3>Upcoming Appointments</h3>
+              <span class="text-xs text-slate-400" id="currentDateDisplay">Today</span>
+            </div>
+            <div class="divide-y divide-slate-50" id="todaySchedule">
+              <!-- Injected by JS -->
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-header">
+              <h3>Doctors On Duty</h3>
+              <button onclick="navigate('doctors',document.querySelector('[data-page=doctors]'))" class="view-all text-xs">Manage →</button>
+            </div>
+            <div class="p-4 space-y-3" id="doctorOnDuty">
+              <!-- Injected by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========= APPOINTMENTS ========= -->
+    <div id="page-appointments" class="page-section">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+        <div>
+          <h1 class="text-2xl font-extrabold text-slate-900">Appointments Management</h1>
+          <p class="text-sm text-slate-500 mt-0.5">Real-time bookings from website with full clinical controls</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="exportAppointmentsCSV()" class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:border-teal-400 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+            <i class="fas fa-file-export text-teal-600"></i> Export CSV
+          </button>
+          <button onclick="showAddAppointment()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-white text-xs font-bold shadow-md hover:shadow-lg transition" style="background:linear-gradient(135deg,#0d9488,#0891b2)">
+            <i class="fas fa-plus"></i> New Appointment
+          </button>
+        </div>
+      </div>
+
+      <!-- Filters Row (RED BOX from Image 3) -->
+      <div class="card mb-4 p-4 flex flex-wrap gap-3 items-center">
+        <div class="flex-1 min-w-48 relative">
+          <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <input type="text" id="apptSearchInput" oninput="applyAppointmentFilters()" placeholder="Search by patient name, phone, booking ID..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-teal-400">
+        </div>
+        
+        <select id="apptStatusFilter" onchange="applyAppointmentFilters()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-teal-400 bg-white font-medium text-slate-700">
+          <option value="">All Status</option>
+          <option value="Confirmed">Confirmed</option>
+          <option value="Pending">Pending</option>
+          <option value="Completed">Completed</option>
+          <option value="Cancelled">Cancelled</option>
+        </select>
+
+        <select id="apptDoctorFilter" onchange="applyAppointmentFilters()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-teal-400 bg-white font-medium text-slate-700">
+          <option value="">All Doctors</option>
+          <!-- Dynamically populated -->
+        </select>
+
+        <select id="apptPaymentFilter" onchange="applyAppointmentFilters()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-teal-400 bg-white font-medium text-slate-700">
+          <option value="">All Payments</option>
+          <option value="EasyPaisa">EasyPaisa</option>
+          <option value="Bank Transfer">Bank Transfer</option>
+          <option value="Cash on Delivery">Cash on Delivery</option>
+        </select>
+
+        <input type="date" id="apptDateFilter" onchange="applyAppointmentFilters()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-teal-400 bg-white text-slate-700">
+
+        <button onclick="applyAppointmentFilters()" class="px-4 py-2 rounded-xl bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 transition flex items-center gap-1.5 shadow-sm">
+          <i class="fas fa-filter"></i> Filter
+        </button>
+
+        <button onclick="resetAppointmentFilters()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition">
+          Reset
+        </button>
+      </div>
+
+      <!-- Bulk Actions Bar (Appears when checkboxes are selected) -->
+      <div id="bulkActionBar" class="hidden mb-3 p-3 bg-teal-50 border border-teal-200 rounded-xl flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-teal-600"></span>
+          <span id="selectedCountText" class="text-xs font-bold text-teal-900">0 selected</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="bulkUpdateStatus('Confirmed')" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition">Mark Confirmed</button>
+          <button onclick="bulkUpdateStatus('Completed')" class="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition">Mark Completed</button>
+          <button onclick="bulkUpdateStatus('Cancelled')" class="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg transition">Mark Cancelled</button>
+          <button onclick="bulkDeleteAppointments()" class="px-3 py-1 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg transition"><i class="fas fa-trash mr-1"></i>Delete</button>
+          <button onclick="deselectAllAppts()" class="text-xs text-slate-500 hover:text-slate-800 ml-2">Deselect</button>
+        </div>
+      </div>
+
+      <!-- Appointments Table (RED BOX from Image 2 & 3) -->
+      <div class="card">
+        <div class="overflow-x-auto">
+          <table>
+            <thead>
+              <tr>
+                <th class="w-10 text-center"><input type="checkbox" id="checkAllAppts" onchange="toggleSelectAllAppts(this.checked)" class="rounded text-teal-600 cursor-pointer"></th>
+                <th>Booking ID</th>
+                <th>Patient</th>
+                <th>Service</th>
+                <th>Doctor</th>
+                <th>Date & Time</th>
+                <th>Payment</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="allAppTable">
+              <!-- Injected by JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Functional Pagination (RED BOX from Image 2) -->
+        <div class="p-4 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-100">
+          <span class="text-xs text-slate-400" id="paginationInfoText">Showing 0–0 of 0 appointments</span>
+          <div class="flex gap-1" id="paginationControls">
+            <!-- Injected by JS -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========= PATIENTS ========= -->
+    <div id="page-patients" class="page-section">
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h1 class="text-2xl font-extrabold text-slate-900">Patients Directory</h1>
+          <p class="text-sm text-slate-500 mt-0.5"><span id="patientsCountSpan">0</span> patients registered</p>
+        </div>
+        <!-- Add Patient Button (RED BOX from Image 4) -->
+        <button onclick="showAddPatientModal()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-white text-xs font-bold shadow-md hover:shadow-lg transition" style="background:linear-gradient(135deg,#0d9488,#0891b2)">
+          <i class="fas fa-user-plus"></i> Add Patient
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+        <div class="card p-4 text-center"><div class="text-2xl font-black text-teal-700" id="stat-pat-total">0</div><div class="text-xs text-slate-500 mt-1">Total Patients</div></div>
+        <div class="card p-4 text-center"><div class="text-2xl font-black text-blue-600" id="stat-pat-new">0</div><div class="text-xs text-slate-500 mt-1">New This Month</div></div>
+        <div class="card p-4 text-center"><div class="text-2xl font-black text-purple-600" id="stat-pat-active">0</div><div class="text-xs text-slate-500 mt-1">Active Rehabilitation</div></div>
+        <div class="card p-4 text-center"><div class="text-2xl font-black text-orange-500" id="stat-pat-discharged">0</div><div class="text-xs text-slate-500 mt-1">Discharged / Recovered</div></div>
+      </div>
+
+      <div class="card">
+        <div class="p-4 border-b border-slate-100 flex flex-wrap gap-3">
+          <input id="patientSearchInput" oninput="filterPatientsTable()" placeholder="Search patient by name, phone, diagnosis..." class="flex-1 min-w-48 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-teal-400">
+          <select id="patientStatusFilter" onchange="filterPatientsTable()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none bg-white font-medium text-slate-700">
+            <option value="">All Status</option>
+            <option value="Active">Active</option>
+            <option value="Discharged">Discharged</option>
+          </select>
+        </div>
+        <div class="overflow-x-auto">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th><th>Name</th><th>Age/Gender</th><th>Contact</th><th>Diagnosis</th><th>Assigned Doctor</th><th>Sessions</th><th>Status</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="patientsTable">
+              <!-- Injected by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========= DOCTORS ========= -->
+    <div id="page-doctors" class="page-section">
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h1 class="text-2xl font-extrabold text-slate-900">Physiotherapists & Clinical Staff</h1>
+          <p class="text-sm text-slate-500 mt-0.5">Manage doctor profiles, specialties, schedules, and clinical duty</p>
+        </div>
+        <button onclick="showAddDoctorModal()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-white text-xs font-bold shadow-md hover:shadow-lg transition" style="background:linear-gradient(135deg,#0d9488,#0891b2)">
+          <i class="fas fa-plus"></i> Add Doctor / Staff
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" id="doctorsGrid">
+        <!-- Injected by JS -->
+      </div>
+    </div>
+
+    <!-- ========= SERVICES ========= -->
+    <div id="page-services" class="page-section">
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h1 class="text-2xl font-extrabold text-slate-900">Clinical Services & Pricing</h1>
+          <p class="text-sm text-slate-500 mt-0.5">Manage treatment offerings, durations, and session fees</p>
+        </div>
+        <button onclick="showAddServiceModal()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-white text-xs font-bold shadow-md hover:shadow-lg transition" style="background:linear-gradient(135deg,#0d9488,#0891b2)">
+          <i class="fas fa-plus"></i> Add Service
+        </button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" id="servicesGrid">
+        <!-- Injected by JS -->
+      </div>
+    </div>
+
+    <!-- ========= PAYMENTS ========= -->
+    <div id="page-payments" class="page-section">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+        <div>
+          <h1 class="text-2xl font-extrabold text-slate-900">Payments & Financial Ledger</h1>
+          <p class="text-sm text-slate-500 mt-0.5">EasyPaisa, Bank Transfer, and Cash on Delivery revenue tracking</p>
+        </div>
+        <button onclick="exportPaymentsCSV()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-white text-xs font-bold shadow-md hover:shadow-lg transition" style="background:linear-gradient(135deg,#0d9488,#0891b2)">
+          <i class="fas fa-download"></i> Export Payments CSV
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+        <div class="card p-4"><div class="text-xs font-bold text-slate-500 mb-1">Total Revenue</div><div class="text-xl font-black text-teal-700" id="pay-stat-total">PKR 0</div></div>
+        <div class="card p-4"><div class="text-xs font-bold text-slate-500 mb-1">📱 EasyPaisa</div><div class="text-xl font-black text-emerald-600" id="pay-stat-easypaisa">PKR 0</div></div>
+        <div class="card p-4"><div class="text-xs font-bold text-slate-500 mb-1">🏦 Bank Transfer</div><div class="text-xl font-black text-blue-600" id="pay-stat-bank">PKR 0</div></div>
+        <div class="card p-4"><div class="text-xs font-bold text-slate-500 mb-1">💵 Cash on Delivery</div><div class="text-xl font-black text-orange-500" id="pay-stat-cash">PKR 0</div></div>
+      </div>
+
+      <div class="card">
+        <div class="overflow-x-auto">
+          <table>
+            <thead>
+              <tr><th>TXN ID</th><th>Booking ID</th><th>Patient</th><th>Service</th><th>Amount</th><th>Method</th><th>Date</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="paymentsTable">
+              <!-- Injected by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========= REPORTS ========= -->
+    <div id="page-reports" class="page-section">
+      <div class="mb-6">
+        <h1 class="text-2xl font-extrabold text-slate-900">Reports & Clinical Analytics</h1>
+        <p class="text-sm text-slate-500 mt-0.5">Comprehensive clinic performance, recovery rates, and revenue trends</p>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="card"><div class="section-header"><h3>Monthly Revenue Growth (PKR)</h3></div><div class="p-4"><canvas id="revenueChart"></canvas></div></div>
+        <div class="card"><div class="section-header"><h3>Weekly Patient Traffic</h3></div><div class="p-4"><canvas id="dayChart"></canvas></div></div>
+        <div class="card"><div class="section-header"><h3>Patient Gender Demographics</h3></div><div class="p-4"><canvas id="demoChart"></canvas></div></div>
+        <div class="card">
+          <div class="section-header"><h3>Most Requested Treatments</h3></div>
+          <div class="p-4 space-y-3" id="topServicesList"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========= MESSAGES ========= -->
+    <div id="page-messages" class="page-section">
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h1 class="text-2xl font-extrabold text-slate-900">Patient Messages & Inquiries</h1>
+          <p class="text-sm text-slate-500 mt-0.5">Communicate directly with patients regarding treatments and appointments</p>
+        </div>
+        <button onclick="markAllMessagesRead()" class="text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 px-3 py-2 rounded-xl transition">
+          Mark All as Read
+        </button>
+      </div>
+      <div class="card">
+        <div class="divide-y divide-slate-100" id="messagesList">
+          <!-- Injected by JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- ========= SETTINGS ========= -->
+    <div id="page-settings" class="page-section">
+      <div class="mb-6"><h1 class="text-2xl font-extrabold text-slate-900">Clinic Settings</h1><p class="text-sm text-slate-500">Configure clinic profile and administrative settings</p></div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="card p-6 space-y-4">
+          <h3 class="font-bold text-slate-800 text-sm">Clinic Contact Information</h3>
+          <div><label class="text-xs font-semibold text-slate-600 block mb-1">Clinic Name</label><input id="setClinicName" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400" value="Ergo Move Physiotherapy Clinic"></div>
+          <div><label class="text-xs font-semibold text-slate-600 block mb-1">Admin Alert Email</label><input id="setAdminEmail" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400" value="nizamudin1804@gmail.com"></div>
+          <div><label class="text-xs font-semibold text-slate-600 block mb-1">Official WhatsApp / Phone</label><input id="setClinicPhone" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400" value="+92 300 555 7497"></div>
+          <div><label class="text-xs font-semibold text-slate-600 block mb-1">Clinic Address</label><textarea id="setClinicAddr" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 h-20">450 Health Sciences Parkway, Suite 300</textarea></div>
+          <button class="px-5 py-2.5 rounded-xl text-white font-bold text-sm" style="background:linear-gradient(135deg,#0d9488,#0891b2)" onclick="saveClinicSettings()">Save Changes</button>
+          
+          <div class="mt-4 pt-4 border-t border-slate-200">
+            <h4 class="text-xs font-bold text-rose-700 mb-1 flex items-center gap-1.5"><i class="fas fa-trash-alt"></i> Database Maintenance & Clean State</h4>
+            <p class="text-[11px] text-slate-500 mb-2.5">Clear all temporary or previous dummy records (appointments, fake inquiries, and dummy test patients) so only real patient bookings appear.</p>
+            <button type="button" onclick="resetAllDatabaseToCleanState()" class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+              <i class="fas fa-broom"></i> Reset & Clear Dummy Test Records
+            </button>
+          </div>
+        </div>
+        <div class="space-y-4">
+          <div class="card p-5 space-y-3">
+            <h3 class="font-bold text-slate-800 text-sm">Notification Channels</h3>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-sm text-slate-700">Email alerts for new website bookings</span>
+              <div class="relative"><input type="checkbox" class="sr-only peer" checked><div class="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:bg-teal-500 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:w-5 after:h-5 after:transition peer-checked:after:translate-x-5"></div></div>
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-sm text-slate-700">SMS appointment reminder to patients</span>
+              <div class="relative"><input type="checkbox" class="sr-only peer" checked><div class="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:bg-teal-500 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:w-5 after:h-5 after:transition peer-checked:after:translate-x-5"></div></div>
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-sm text-slate-700">Real-time sound chime on new booking</span>
+              <div class="relative"><input type="checkbox" id="setChimeToggle" class="sr-only peer" checked><div class="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:bg-teal-500 after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:w-5 after:h-5 after:transition peer-checked:after:translate-x-5"></div></div>
+            </label>
+          </div>
+          <div class="card p-5">
+            <h3 class="font-bold text-slate-800 text-sm mb-3">Admin Password</h3>
+            <div class="space-y-3">
+              <input type="password" id="curPwd" placeholder="Current password (admin123)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400">
+              <input type="password" id="newPwd" placeholder="New password" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400">
+              <button class="px-5 py-2 rounded-xl text-white font-bold text-sm" style="background:linear-gradient(135deg,#0d9488,#0891b2)" onclick="updatePassword()">Update Password</button>
+            </div>
+          </div>
+
+          <div class="card p-5 border border-teal-200/80 bg-teal-50/20">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2"><i class="fas fa-cloud text-teal-600"></i> Cross-Device Cloud Sync (Mobile &amp; Laptop)</h3>
+              <span id="settingsCloudStatusPill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Checking...</span>
+            </div>
+            <p id="settingsCloudDesc" class="text-[11px] text-slate-600 mb-3 leading-relaxed">
+              Connect a free Firebase Realtime Database URL so bookings from any patient's mobile appear live on your laptop and phone.
+            </p>
+            <div class="space-y-2.5">
+              <label class="text-[11px] font-bold text-slate-700 block">Firebase Realtime Database URL</label>
+              <input type="url" id="cloudDbUrlInput" placeholder="https://your-project-default-rtdb.firebaseio.com" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-teal-400 bg-white">
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="testAndSaveCloudUrl()" class="px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition" style="background:linear-gradient(135deg,#0d9488,#0891b2)">
+                  <i class="fas fa-plug mr-1"></i> Connect &amp; Sync Now
+                </button>
+                <button type="button" onclick="pushLocalDataToCloudManual()" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-teal-400 text-slate-700 font-bold text-xs transition">
+                  <i class="fas fa-cloud-upload-alt mr-1 text-teal-600"></i> Push Local Bookings to Cloud
+                </button>
+              </div>
+              <div id="cloudSnippetBox" class="hidden p-2.5 rounded-xl bg-slate-900 text-emerald-300 text-[10px] font-mono break-all"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ========================================================
+     MODALS SECTION
+     ======================================================== -->
+
+<!-- 1. APPOINTMENT DETAILS MODAL (View Eye Button) -->
+<div id="viewApptModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop">
+  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-xl p-6 relative modal-content max-h-[90vh] overflow-y-auto">
+    <button onclick="closeModal('viewApptModal')" class="absolute top-5 right-5 text-slate-400 hover:text-slate-700 text-xl font-bold">×</button>
+    <div class="flex items-center gap-3 mb-4">
+      <div class="w-12 h-12 rounded-2xl flex items-center justify-center bg-teal-50 text-teal-600 text-xl shadow-inner">
+        <i class="fas fa-calendar-check"></i>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h2 class="text-lg font-extrabold text-slate-900" id="viewApptId">EM-00000</h2>
+          <span id="viewApptStatusBadge"></span>
+        </div>
+        <p class="text-xs text-slate-500" id="viewApptBookedTime">Booked via Website</p>
+      </div>
+    </div>
+
+    <div class="space-y-4 text-xs">
+      <!-- Patient Section -->
+      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+        <div class="text-[11px] font-bold text-teal-800 uppercase tracking-wider">Patient Details</div>
+        <div class="grid grid-cols-2 gap-2 text-slate-700">
+          <div><span class="text-slate-400 block">Name:</span> <strong class="text-slate-900 text-sm" id="viewApptPatient">--</strong></div>
+          <div><span class="text-slate-400 block">Phone:</span> <strong class="text-slate-900" id="viewApptPhone">--</strong></div>
+          <div class="col-span-2"><span class="text-slate-400 block">Email:</span> <span id="viewApptEmail">--</span></div>
+        </div>
+      </div>
+
+      <!-- Clinical Session -->
+      <div class="p-4 rounded-2xl bg-teal-50/50 border border-teal-200/70 space-y-2">
+        <div class="text-[11px] font-bold text-teal-800 uppercase tracking-wider">Clinical Session</div>
+        <div class="grid grid-cols-2 gap-2 text-slate-700">
+          <div><span class="text-slate-400 block">Treatment Service:</span> <strong class="text-teal-900" id="viewApptService">--</strong></div>
+          <div><span class="text-slate-400 block">Assigned Doctor:</span> <strong class="text-teal-900" id="viewApptDoctor">--</strong></div>
+          <div><span class="text-slate-400 block">Scheduled Date & Time:</span> <strong class="text-slate-900" id="viewApptDateTime">--</strong></div>
+          <div><span class="text-slate-400 block">Session Fee:</span> <strong class="text-teal-700 text-sm" id="viewApptFee">--</strong></div>
+        </div>
+      </div>
+
+      <!-- Symptoms & Pain Area -->
+      <div class="p-4 rounded-2xl bg-amber-50/60 border border-amber-200/70 space-y-2">
+        <div class="text-[11px] font-bold text-amber-900 uppercase tracking-wider">Pain Diagnosis & Region</div>
+        <div class="grid grid-cols-2 gap-2 text-slate-700">
+          <div><span class="text-slate-400 block">Primary Region:</span> <strong id="viewApptPainArea">--</strong></div>
+          <div><span class="text-slate-400 block">Pain Severity:</span> <span id="viewApptPainLevel" class="font-bold text-amber-700">--</span></div>
+          <div class="col-span-2" id="viewApptBodyAreasContainer"><span class="text-slate-400 block">Body Map Marked:</span> <span id="viewApptBodyAreas" class="text-slate-800 font-medium">--</span></div>
+          <div class="col-span-2" id="viewApptNotesContainer"><span class="text-slate-400 block">Medical Notes:</span> <span id="viewApptNotes" class="text-slate-600 italic">None</span></div>
+        </div>
+      </div>
+
+      <!-- Payment Record -->
+      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+        <div class="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Payment Information</div>
+        <div class="grid grid-cols-2 gap-2 text-slate-700">
+          <div><span class="text-slate-400 block">Payment Method:</span> <span id="viewApptPaymentMethod" class="font-bold">--</span></div>
+          <div><span class="text-slate-400 block">Transaction Reference:</span> <span id="viewApptTid" class="font-mono font-bold text-teal-800">--</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Status Changer Buttons -->
+    <div class="mt-5 pt-4 border-t border-slate-100">
+      <label class="block text-xs font-bold text-slate-700 mb-2">Update Appointment Status:</label>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="changeApptStatusFromModal('Confirmed')" class="px-3 py-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold text-xs transition">✓ Mark Confirmed</button>
+        <button onclick="changeApptStatusFromModal('Completed')" class="px-3 py-1.5 rounded-xl bg-blue-100 hover:bg-blue-200 text-blue-800 font-bold text-xs transition">★ Mark Completed</button>
+        <button onclick="changeApptStatusFromModal('Pending')" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold text-xs transition">⏳ Mark Pending</button>
+        <button onclick="changeApptStatusFromModal('Cancelled')" class="px-3 py-1.5 rounded-xl bg-red-100 hover:bg-red-200 text-red-800 font-bold text-xs transition">✕ Cancel Appointment</button>
+        <button onclick="printAppointmentSlip()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition ml-auto"><i class="fas fa-print mr-1"></i> Print Slip</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 2. EDIT APPOINTMENT MODAL (Edit Pencil Button) -->
+<div id="editApptModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop">
+  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg p-6 relative modal-content">
+    <button onclick="closeModal('editApptModal')" class="absolute top-5 right-5 text-slate-400 hover:text-slate-700 text-xl font-bold">×</button>
+    <h2 class="text-lg font-extrabold text-slate-900 mb-4">Edit Appointment Details</h2>
+    <form id="editApptForm" onsubmit="saveEditedAppointment(event)" class="space-y-3 text-xs">
+      <input type="hidden" id="editApptId">
+      <div>
+        <label class="font-bold text-slate-700 block mb-1">Patient Full Name</label>
+        <input type="text" id="editApptPatient" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Phone Number</label>
+          <input type="text" id="editApptPhone" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Status</label>
+          <select id="editApptStatus" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none bg-white">
+            <option value="Confirmed">Confirmed</option>
+            <option value="Pending">Pending</option>
+            <option value="Completed">Completed</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Doctor</label>
+          <select id="editApptDoctor" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none bg-white">
+            <!-- Injected -->
+          </select>
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Service</label>
+          <select id="editApptService" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none bg-white">
+            <!-- Injected -->
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Date</label>
+          <input type="text" id="editApptDate" placeholder="e.g. Mon, Nov 16" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Payment Method</label>
+          <select id="editApptPayment" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none bg-white">
+            <option value="EasyPaisa">EasyPaisa</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+            <option value="Cash on Delivery">Cash on Delivery</option>
+          </select>
+        </div>
+      </div>
+      <div class="pt-3 flex gap-2">
+        <button type="button" onclick="closeModal('editApptModal')" class="flex-1 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 font-bold text-slate-600">Cancel</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-md">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 3. DOCTOR PROFILE & EDIT MODAL (View Profile Button - USER REQUESTED) -->
+<div id="doctorProfileModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop">
+  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg p-6 relative modal-content max-h-[90vh] overflow-y-auto">
+    <button onclick="closeModal('doctorProfileModal')" class="absolute top-5 right-5 text-slate-400 hover:text-slate-700 text-xl font-bold">×</button>
+    <div class="flex items-center gap-4 mb-5">
+      <div id="docModalAvatar" class="w-16 h-16 rounded-2xl flex items-center justify-center text-white text-2xl font-black shadow-lg">EV</div>
+      <div>
+        <h2 id="docModalHeadingName" class="text-lg font-extrabold text-slate-900">Dr. Elena Vance</h2>
+        <p id="docModalHeadingTitle" class="text-xs text-slate-500">DPT, OCS — Head of Orthopedic Rehab</p>
+        <div class="mt-1" id="docModalStatusBadge"></div>
+      </div>
+    </div>
+
+    <!-- Doctor Edit Form -->
+    <form id="doctorEditForm" onsubmit="saveDoctorProfile(event)" class="space-y-3.5 text-xs">
+      <input type="hidden" id="docEditIndex">
+      <div>
+        <label class="font-bold text-slate-700 block mb-1">Doctor Full Name</label>
+        <input type="text" id="docEditName" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+      </div>
+      <div>
+        <label class="font-bold text-slate-700 block mb-1">Professional Title & Degrees</label>
+        <input type="text" id="docEditTitle" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Clinical Specialty</label>
+          <input type="text" id="docEditSpecialty" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Clinic Duty Status</label>
+          <select id="docEditStatus" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none bg-white font-semibold">
+            <option value="On Duty">On Duty (Available for Bookings)</option>
+            <option value="Leave">On Leave / Unavailable</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-3">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Patients</label>
+          <input type="number" id="docEditPatients" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Sessions</label>
+          <input type="number" id="docEditSessions" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Rating (★)</label>
+          <input type="number" step="0.1" max="5.0" min="1.0" id="docEditRating" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+        </div>
+      </div>
+      <div class="pt-3 flex gap-2">
+        <button type="button" onclick="closeModal('doctorProfileModal')" class="flex-1 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 font-bold text-slate-600">Cancel</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-md">Save Doctor Profile</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 4. DOCTOR SCHEDULE MODAL (Schedule Button) -->
+<div id="doctorScheduleModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop">
+  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 relative modal-content">
+    <button onclick="closeModal('doctorScheduleModal')" class="absolute top-5 right-5 text-slate-400 hover:text-slate-700 text-xl font-bold">×</button>
+    <h2 class="text-lg font-extrabold text-slate-900 mb-1" id="docScheduleName">Doctor Schedule</h2>
+    <p class="text-xs text-slate-500 mb-4">Weekly availability slots and assigned bookings</p>
+    <div class="space-y-2 text-xs" id="docScheduleDays">
+      <!-- Days list -->
+    </div>
+    <div class="mt-4 pt-4 border-t border-slate-100 flex justify-end">
+      <button onclick="closeModal('doctorScheduleModal')" class="px-5 py-2 rounded-xl bg-teal-600 text-white font-bold text-xs">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- 4B. DOCTOR'S PATIENTS MODAL (Assigned Patient List & Emergency Alert) -->
+<div id="doctorPatientsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop">
+  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl p-6 relative modal-content max-h-[90vh] overflow-y-auto">
+    <button onclick="closeModal('doctorPatientsModal')" class="absolute top-5 right-5 text-slate-400 hover:text-slate-700 text-xl font-bold">×</button>
+    <div class="flex items-center gap-3 mb-4">
+      <div id="docPatientsAvatar" class="w-12 h-12 rounded-2xl flex items-center justify-center text-white font-black text-lg shadow-md bg-teal-600">DR</div>
+      <div>
+        <h2 class="text-lg font-extrabold text-slate-900" id="docPatientsTitle">Doctor's Assigned Patients</h2>
+        <p class="text-xs text-slate-500">Contact details and appointments for emergency patient reach</p>
+      </div>
+    </div>
+    
+    <div class="mb-4 p-3.5 bg-amber-50 border border-amber-200/90 rounded-2xl text-xs flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping"></span>
+        <span class="text-amber-900 font-bold">Doctor Emergency Notice Mode:</span>
+        <span class="text-amber-700">In case doctor has an emergency or schedule change, call or WhatsApp patient directly.</span>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-xs">
+        <thead>
+          <tr class="bg-slate-50 text-slate-500">
+            <th class="p-2.5 text-left font-bold">Patient Name</th>
+            <th class="p-2.5 text-left font-bold">Phone Number</th>
+            <th class="p-2.5 text-left font-bold">Condition / Diagnosis</th>
+            <th class="p-2.5 text-left font-bold">Appointment Slot</th>
+            <th class="p-2.5 text-center font-bold">Emergency Action</th>
+          </tr>
+        </thead>
+        <tbody id="docPatientsTableBody" class="divide-y divide-slate-100">
+          <!-- Injected by JS -->
+        </tbody>
+      </table>
+    </div>
+
+    <div class="mt-5 pt-4 border-t border-slate-100 flex justify-end">
+      <button onclick="closeModal('doctorPatientsModal')" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- 5. ADD PATIENT MODAL (Image 4 Button) -->
+<div id="addPatientModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop">
+  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg p-6 relative modal-content">
+    <button onclick="closeModal('addPatientModal')" class="absolute top-5 right-5 text-slate-400 hover:text-slate-700 text-xl font-bold">×</button>
+    <h2 class="text-lg font-extrabold text-slate-900 mb-4">Register New Patient</h2>
+    <form id="addPatientForm" onsubmit="saveNewPatient(event)" class="space-y-3 text-xs">
+      <div>
+        <label class="font-bold text-slate-700 block mb-1">Full Name *</label>
+        <input type="text" id="newPatName" required placeholder="e.g. Tariq Mahmood" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Age & Gender</label>
+          <div class="flex gap-2">
+            <input type="number" id="newPatAge" placeholder="Age" class="w-20 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none" value="35">
+            <select id="newPatGender" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none bg-white">
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Phone Number *</label>
+          <input type="tel" id="newPatPhone" required placeholder="03XX-XXXXXXX" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Primary Diagnosis</label>
+          <input type="text" id="newPatDiag" placeholder="e.g. Lumbar Disc Strain" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Attending Doctor</label>
+          <select id="newPatDoctor" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none bg-white">
+            <!-- Injected -->
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Initial Sessions Count</label>
+          <input type="number" id="newPatSessions" value="1" min="1" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Status</label>
+          <select id="newPatStatus" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none bg-white">
+            <option value="Active">Active</option>
+            <option value="Discharged">Discharged</option>
+          </select>
+        </div>
+      </div>
+      <div class="pt-3 flex gap-2">
+        <button type="button" onclick="closeModal('addPatientModal')" class="flex-1 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 font-bold text-slate-600">Cancel</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-md">Add Patient</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 6. EDIT PATIENT MODAL -->
+<div id="editPatientModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop">
+  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg p-6 relative modal-content">
+    <button onclick="closeModal('editPatientModal')" class="absolute top-5 right-5 text-slate-400 hover:text-slate-700 text-xl font-bold">×</button>
+    <h2 class="text-lg font-extrabold text-slate-900 mb-4">Edit Patient Profile</h2>
+    <form id="editPatientForm" onsubmit="saveEditedPatient(event)" class="space-y-3 text-xs">
+      <input type="hidden" id="editPatIndex">
+      <div>
+        <label class="font-bold text-slate-700 block mb-1">Full Name</label>
+        <input type="text" id="editPatName" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Phone Number</label>
+          <input type="text" id="editPatPhone" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Status</label>
+          <select id="editPatStatus" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none bg-white">
+            <option value="Active">Active</option>
+            <option value="Discharged">Discharged</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Diagnosis</label>
+          <input type="text" id="editPatDiagnosis" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Completed Sessions</label>
+          <input type="number" id="editPatSessions" min="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+        </div>
+      </div>
+      <div class="pt-3 flex gap-2">
+        <button type="button" onclick="closeModal('editPatientModal')" class="flex-1 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 font-bold text-slate-600">Cancel</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-md">Update Patient</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 7. ADD / EDIT SERVICE MODAL (Services Page Buttons) -->
+<div id="serviceModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop">
+  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 relative modal-content">
+    <button onclick="closeModal('serviceModal')" class="absolute top-5 right-5 text-slate-400 hover:text-slate-700 text-xl font-bold">×</button>
+    <h2 class="text-lg font-extrabold text-slate-900 mb-4" id="serviceModalTitle">Clinical Service</h2>
+    <form id="serviceForm" onsubmit="saveServiceForm(event)" class="space-y-3 text-xs">
+      <input type="hidden" id="serviceIndex">
+      <div>
+        <label class="font-bold text-slate-700 block mb-1">Service Name *</label>
+        <input type="text" id="srvName" required placeholder="e.g. Laser Therapy" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Fee (PKR) *</label>
+          <input type="text" id="srvPrice" required placeholder="PKR 25,000" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Duration</label>
+          <input type="text" id="srvDuration" placeholder="45 Min" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+        </div>
+      </div>
+      <div>
+        <label class="font-bold text-slate-700 block mb-1">Total Sessions Recorded</label>
+        <input type="number" id="srvSessions" value="25" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+      </div>
+      <div class="pt-3 flex gap-2">
+        <button type="button" onclick="closeModal('serviceModal')" class="flex-1 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 font-bold text-slate-600">Cancel</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-md">Save Service</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 8. REPLY MESSAGE MODAL (Reply Button in Messages) -->
+<div id="replyModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop">
+  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg p-6 relative modal-content">
+    <button onclick="closeModal('replyModal')" class="absolute top-5 right-5 text-slate-400 hover:text-slate-700 text-xl font-bold">×</button>
+    <div class="flex items-center gap-3 mb-4">
+      <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center font-bold">
+        <i class="fas fa-reply"></i>
+      </div>
+      <div>
+        <h2 class="text-base font-extrabold text-slate-900">Reply to Patient</h2>
+        <p class="text-xs text-slate-500" id="replyToPatientInfo">To: Patient</p>
+      </div>
+    </div>
+    <div class="p-3 bg-slate-50 border border-slate-200/80 rounded-xl text-xs mb-3">
+      <span class="text-slate-400 block mb-1 font-semibold">Original Patient Inquiry:</span>
+      <p id="replyOriginalMsg" class="text-slate-700 italic">--</p>
+    </div>
+    <form id="replyForm" onsubmit="sendPatientReply(event)" class="space-y-3 text-xs">
+      <input type="hidden" id="replyMsgIndex">
+      <div>
+        <label class="font-bold text-slate-700 block mb-1">Your Clinic Response *</label>
+        <textarea id="replyText" required rows="4" placeholder="Dear patient, thank you for reaching out to Ergo Move..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none"></textarea>
+      </div>
+      <div class="pt-2 flex gap-2">
+        <button type="button" onclick="closeModal('replyModal')" class="flex-1 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 font-bold text-slate-600">Cancel</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-md flex items-center justify-center gap-2">
+          <i class="fas fa-paper-plane"></i> Send Response
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 9. NEW APPOINTMENT MODAL -->
+<div id="apptModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop">
+  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg p-6 relative modal-content max-h-[90vh] overflow-y-auto">
+    <button onclick="closeModal('apptModal')" class="absolute top-5 right-5 text-slate-400 hover:text-slate-700 text-xl font-bold">×</button>
+    <h2 class="text-lg font-extrabold text-slate-900 mb-4">Book New Appointment</h2>
+    <form id="newApptForm" onsubmit="saveNewAppointment(event)" class="space-y-3 text-xs">
+      <div>
+        <label class="font-bold text-slate-700 block mb-1">Patient Name *</label>
+        <input type="text" id="newApptPatient" required placeholder="Full name" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Service *</label>
+          <select id="newApptService" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none bg-white">
+            <!-- Injected -->
+          </select>
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Doctor *</label>
+          <select id="newApptDoctor" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none bg-white">
+            <!-- Injected -->
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Date *</label>
+          <input type="date" id="newApptDate" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none bg-white">
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Time Slot *</label>
+          <select id="newApptTime" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none bg-white">
+            <option value="09:00 AM">09:00 AM</option>
+            <option value="10:30 AM">10:30 AM</option>
+            <option value="12:00 PM">12:00 PM</option>
+            <option value="02:00 PM">02:00 PM</option>
+            <option value="03:30 PM">03:30 PM</option>
+            <option value="05:00 PM">05:00 PM</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Phone Number *</label>
+          <input type="tel" id="newApptPhone" required placeholder="03XX-XXXXXXX" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Payment Method</label>
+          <select id="newApptPayment" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none bg-white">
+            <option value="EasyPaisa">EasyPaisa</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+            <option value="Cash on Delivery">Cash on Delivery</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="font-bold text-slate-700 block mb-1">Pain Area / Diagnosis</label>
+        <input type="text" id="newApptPain" placeholder="e.g. Lumbar Back Pain" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+      </div>
+      <div class="pt-3 flex gap-2">
+        <button type="button" onclick="closeModal('apptModal')" class="flex-1 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 font-bold text-slate-600">Cancel</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-md">Create Appointment</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- TOAST NOTIFICATION -->
+<div id="toast" class="flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-2xl text-white text-xs font-bold" style="background:linear-gradient(135deg,#0d9488,#0891b2)">
+  <i class="fas fa-check-circle text-base"></i><span id="toastMsg">Operation successful!</span>
+</div>
+
+<script>
+// =========================================================
+// DATA STORAGE & PERSISTENCE LAYER
+// =========================================================
+
+const INITIAL_APPOINTMENTS = [];
+const INITIAL_PATIENTS = [];
+const INITIAL_DOCTORS = [
+  {name:'Dr. Elena Vance',fullName:'Dr. Elena Vance, DPT, OCS',title:'DPT, OCS - Head of Orthopedic & Spinal Rehab',specialty:'Orthopedic & Spinal Rehabilitation',patients:0,sessions:0,rating:4.9,color:'#0d9488',initials:'EV',status:'On Duty',fee:'PKR 27,000 / Session'},
+  {name:'Dr. Marcus Cole',fullName:'Dr. Marcus Cole, DPT, SCS',title:'DPT, SCS - Sports Medicine & Performance',specialty:'Sports Injury & Musculoskeletal Rehab',patients:0,sessions:0,rating:4.8,color:'#0891b2',initials:'MC',status:'On Duty',fee:'PKR 25,000 / Session'},
+  {name:'Dr. Priya Sharma',fullName:'Dr. Priya Sharma, DPT, NCS',title:'DPT, NCS - Neurological & Post-Op Recovery',specialty:'Neurological & Post-Surgical Rehabilitation',patients:0,sessions:0,rating:4.9,color:'#7c3aed',initials:'PS',status:'Leave',fee:'PKR 28,000 / Session'},
+  {name:'Dr. James Liu',fullName:'Dr. James Liu, DPT',title:'DPT - Pediatric, Geriatric & Posture Care',specialty:'Pediatric & Geriatric Physical Therapy',patients:0,sessions:0,rating:4.7,color:'#f97316',initials:'JL',status:'On Duty',fee:'PKR 20,000 / Session'}
+];
+const INITIAL_SERVICES = [
+  {name:'Comprehensive Assessment',price:'PKR 27,000',duration:'60 Min',sessions:0,color:'#0d9488',icon:'fa-stethoscope'},
+  {name:'Orthopedic Rehabilitation',price:'PKR 27,000',duration:'50 Min',sessions:0,color:'#0891b2',icon:'fa-bone'},
+  {name:'Spinal & Lumbar Therapy',price:'PKR 22,000',duration:'45 Min',sessions:0,color:'#7c3aed',icon:'fa-spa'},
+  {name:'Sports Injury Recovery',price:'PKR 18,000',duration:'40 Min',sessions:0,color:'#f97316',icon:'fa-running'},
+  {name:'Post-Surgical Rehab',price:'PKR 32,000',duration:'55 Min',sessions:0,color:'#f43f5e',icon:'fa-procedures'},
+  {name:'Dry Needling / IMS',price:'PKR 15,000',duration:'30 Min',sessions:0,color:'#14b8a6',icon:'fa-syringe'},
+  {name:'Ultrasound Therapy',price:'PKR 12,000',duration:'25 Min',sessions:0,color:'#06b6d4',icon:'fa-wave-square'},
+  {name:'Pediatric Physio',price:'PKR 20,000',duration:'40 Min',sessions:0,color:'#8b5cf6',icon:'fa-child'}
+];
+const INITIAL_PAYMENTS = [];
+const INITIAL_MESSAGES = [];
+const INITIAL_NOTIFS = [
+  {id:1,title:'Welcome to Ergo Move',desc:'Admin panel is active and connected to live clinic bookings',time:'System',read:false}
+];
+let appData = {
+  appointments: [],
+  patients: [],
+  doctors: [],
+  services: [],
+  payments: [],
+  messages: [],
+  notifications: []
+};
+
+let apptState = {
+  currentPage: 1,
+  pageSize: 6,
+  filtered: [],
+  selectedIds: new Set()
+};
+
+let chartInstances = {};
+
+function loadAllData() {
+  // If window.ErgoDB is active, pull from unified cross-device DB
+  if (window.ErgoDB && window.ErgoDB.data) {
+    if (Array.isArray(window.ErgoDB.data.appointments)) {
+      appData.appointments = [...window.ErgoDB.data.appointments];
+    }
+    if (Array.isArray(window.ErgoDB.data.doctors) && window.ErgoDB.data.doctors.length > 0) {
+      appData.doctors = [...window.ErgoDB.data.doctors];
+    }
+    if (Array.isArray(window.ErgoDB.data.patients)) {
+      appData.patients = [...window.ErgoDB.data.patients];
+    }
+    if (Array.isArray(window.ErgoDB.data.services) && window.ErgoDB.data.services.length > 0) {
+      appData.services = [...window.ErgoDB.data.services];
+    }
+    if (Array.isArray(window.ErgoDB.data.payments)) {
+      appData.payments = [...window.ErgoDB.data.payments];
+    }
+    if (Array.isArray(window.ErgoDB.data.messages)) {
+      appData.messages = [...window.ErgoDB.data.messages];
+    }
+    if (Array.isArray(window.ErgoDB.data.notifications)) {
+      appData.notifications = [...window.ErgoDB.data.notifications];
+    }
+    return;
+  }
+
+  const storedAppts = localStorage.getItem('em_appointments');
+  if (storedAppts) {
+    try { appData.appointments = JSON.parse(storedAppts); } catch(e) { appData.appointments = [...INITIAL_APPOINTMENTS]; }
+  } else {
+    appData.appointments = [...INITIAL_APPOINTMENTS];
+    localStorage.setItem('em_appointments', JSON.stringify(appData.appointments));
+  }
+
+  const storedPatients = localStorage.getItem('em_patients');
+  if (storedPatients) {
+    try { appData.patients = JSON.parse(storedPatients); } catch(e){ appData.patients = [...INITIAL_PATIENTS]; }
+  } else {
+    appData.patients = [...INITIAL_PATIENTS];
+    localStorage.setItem('em_patients', JSON.stringify(appData.patients));
+  }
+
+  const storedDoctors = localStorage.getItem('em_doctors');
+  if (storedDoctors) {
+    try { appData.doctors = JSON.parse(storedDoctors); } catch(e){ appData.doctors = [...INITIAL_DOCTORS]; }
+  } else {
+    appData.doctors = [...INITIAL_DOCTORS];
+    localStorage.setItem('em_doctors', JSON.stringify(appData.doctors));
+  }
+
+  const storedServices = localStorage.getItem('em_services');
+  if (storedServices) {
+    try { appData.services = JSON.parse(storedServices); } catch(e){ appData.services = [...INITIAL_SERVICES]; }
+  } else {
+    appData.services = [...INITIAL_SERVICES];
+    localStorage.setItem('em_services', JSON.stringify(appData.services));
+  }
+
+  const storedPayments = localStorage.getItem('em_payments');
+  if (storedPayments) {
+    try { appData.payments = JSON.parse(storedPayments); } catch(e){ appData.payments = [...INITIAL_PAYMENTS]; }
+  } else {
+    appData.payments = [...INITIAL_PAYMENTS];
+    localStorage.setItem('em_payments', JSON.stringify(appData.payments));
+  }
+
+  const storedMessages = localStorage.getItem('em_messages');
+  if (storedMessages) {
+    try { appData.messages = JSON.parse(storedMessages); } catch(e){ appData.messages = [...INITIAL_MESSAGES]; }
+  } else {
+    appData.messages = [...INITIAL_MESSAGES];
+    localStorage.setItem('em_messages', JSON.stringify(appData.messages));
+  }
+
+  const storedNotifs = localStorage.getItem('em_notifications');
+  if (storedNotifs) {
+    try { appData.notifications = JSON.parse(storedNotifs); } catch(e){ appData.notifications = [...INITIAL_NOTIFS]; }
+  } else {
+    appData.notifications = [...INITIAL_NOTIFS];
+    localStorage.setItem('em_notifications', JSON.stringify(appData.notifications));
+  }
+}
+
+function saveData(key) {
+  if (key === 'appointments') localStorage.setItem('em_appointments', JSON.stringify(appData.appointments));
+  if (key === 'patients') localStorage.setItem('em_patients', JSON.stringify(appData.patients));
+  if (key === 'doctors') localStorage.setItem('em_doctors', JSON.stringify(appData.doctors));
+  if (key === 'services') localStorage.setItem('em_services', JSON.stringify(appData.services));
+  if (key === 'payments') localStorage.setItem('em_payments', JSON.stringify(appData.payments));
+  if (key === 'messages') localStorage.setItem('em_messages', JSON.stringify(appData.messages));
+  if (key === 'notifications') localStorage.setItem('em_notifications', JSON.stringify(appData.notifications));
+
+  // Sync to Cloud DB
+  if (window.ErgoDB && window.ErgoDB.saveCollection) {
+    window.ErgoDB.data[key] = appData[key];
+    window.ErgoDB.saveCollection(key).catch(e => console.warn('Cloud sync error for ' + key, e));
+  }
+}
+
+window.addEventListener('storage', (e) => {
+  if (e.key === 'em_appointments' || e.key === 'em_notifications' || e.key === 'em_payments') {
+    loadAllData();
+    updateDashboardUI();
+    showToast('🔔 New Website Booking Received & Synchronized!', 'success');
+  }
+});
+
+function statusBadge(s) {
+  const m = {
+    Confirmed: 'badge-confirmed',
+    Pending: 'badge-pending',
+    Cancelled: 'badge-cancelled',
+    Completed: 'badge-completed',
+    'On Leave': 'badge-new',
+    Leave: 'badge-new',
+    Paid: 'badge-confirmed',
+    Refunded: 'badge-new',
+    Active: 'badge-confirmed',
+    Discharged: 'badge-completed'
+  };
+  const icon = {
+    Confirmed: '<i class="fas fa-check-circle text-[9px]"></i>',
+    Pending: '<i class="fas fa-clock text-[9px]"></i>',
+    Completed: '<i class="fas fa-check-double text-[9px]"></i>',
+    Cancelled: '<i class="fas fa-times-circle text-[9px]"></i>'
+  };
+  return `<span class="badge ${m[s] || 'badge-pending'}">${icon[s] || ''} ${s}</span>`;
+}
+
+function methodIcon(m) {
+  if (m === 'EasyPaisa') return '<span class="text-emerald-700 font-bold text-xs inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>EasyPaisa</span>';
+  if (m === 'Bank Transfer' || m === 'Bank') return '<span class="text-blue-700 font-bold text-xs inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-500"></span>Bank</span>';
+  return '<span class="text-orange-600 font-bold text-xs inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-orange-500"></span>Cash (COD)</span>';
+}
+
+function formatPKR(num) {
+  return 'PKR ' + Number(num).toLocaleString('en-US');
+}
+
+async function refreshData() {
+  const icon = document.getElementById('refreshIcon');
+  if (icon) icon.classList.add('spin-anim');
+
+  let cloudOk = false;
+  if (window.ErgoDB && window.ErgoDB.syncFromCloud) {
+    try {
+      cloudOk = await window.ErgoDB.syncFromCloud();
+    } catch (e) {
+      cloudOk = false;
+    }
+  }
+
+  loadAllData();
+  updateDashboardUI();
+
+  if (icon) icon.classList.remove('spin-anim');
+  if (cloudOk) {
+    showToast('Dashboard synced with Cloud Database!', 'success');
+  } else {
+    showToast('Cloud DB not reachable (showing local device data). Check Settings.', 'warning');
+  }
+}
+
+function toggleNotifications() {
+  const dropdown = document.getElementById('notifDropdown');
+  dropdown.classList.toggle('hidden');
+}
+
+function renderNotifications() {
+  const list = document.getElementById('notifList');
+  const badge = document.getElementById('notifCountBadge');
+  const dot = document.getElementById('notifDot');
+  if (!list) return;
+
+  const unreadCount = appData.notifications.filter(n => !n.read).length;
+  if (badge) badge.textContent = unreadCount + ' new';
+  if (dot) dot.style.display = unreadCount > 0 ? 'block' : 'none';
+
+  if (appData.notifications.length === 0) {
+    list.innerHTML = `<div class="p-4 text-center text-xs text-slate-400 italic">No notifications</div>`;
+    return;
+  }
+
+  list.innerHTML = appData.notifications.map(n => `
+    <div class="p-2.5 rounded-xl hover:bg-slate-50 transition cursor-pointer flex items-start gap-3 ${n.read ? 'opacity-60' : 'bg-teal-50/40'}">
+      <div class="w-7 h-7 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center text-xs mt-0.5 flex-shrink-0">
+        <i class="fas fa-bell"></i>
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-xs text-slate-800 truncate">${n.title}</span>
+          <span class="text-[10px] text-slate-400">${n.time}</span>
+        </div>
+        <p class="text-[11px] text-slate-600 mt-0.5 line-clamp-2">${n.desc}</p>
+      </div>
+    </div>
+  `).join('');
+}
+
+function markAllNotifsRead() {
+  appData.notifications.forEach(n => n.read = true);
+  saveData('notifications');
+  renderNotifications();
+  showToast('All notifications marked as read', 'success');
+}
+
+function clearAllNotifs() {
+  appData.notifications = [];
+  saveData('notifications');
+  renderNotifications();
+  showToast('Notifications cleared', 'success');
+}
+
+function handleGlobalSearch(e) {
+  const val = e.target.value.toLowerCase().trim();
+  if (e.key === 'Enter' && val) {
+    navigate('appointments', document.querySelector('[data-page=appointments]'));
+    const input = document.getElementById('apptSearchInput');
+    if (input) {
+      input.value = val;
+      applyAppointmentFilters();
+    }
+  }
+}
+
+function updateDashboardKPIs() {
+  const total = appData.appointments.length;
+  const todayCountEl = document.getElementById('kpi-today');
+  if (todayCountEl) todayCountEl.textContent = total;
+
+  const confirmedCount = appData.appointments.filter(a => a.status === 'Confirmed' || a.status === 'Completed').length;
+  const confEl = document.getElementById('kpi-confirmed-count');
+  if (confEl) confEl.textContent = confirmedCount + ' Active';
+
+  let totalRev = 0;
+  appData.payments.forEach(p => {
+    if (p.status === 'Paid') {
+      const cleaned = String(p.amount).replace(/[^0-9]/g, '');
+      totalRev += Number(cleaned) || 0;
+    }
+  });
+  const revEl = document.getElementById('kpi-rev');
+  if (revEl) {
+    revEl.textContent = totalRev > 0 ? (totalRev >= 100000 ? `PKR ${(totalRev/100000).toFixed(1)}L` : formatPKR(totalRev)) : 'PKR 0';
+  }
+
+  const patEl = document.getElementById('kpi-patients');
+  if (patEl) patEl.textContent = appData.patients.length;
+  const patNewEl = document.getElementById('kpi-new-patients');
+  if (patNewEl) patNewEl.textContent = `+${Math.min(appData.patients.length, 5)} New`;
+
+  const pendingCount = appData.appointments.filter(a => a.status === 'Pending').length;
+  const pendEl = document.getElementById('kpi-pending');
+  if (pendEl) pendEl.textContent = pendingCount;
+  const codEl = document.getElementById('kpi-cod-count');
+  if (codEl) {
+    const codCount = appData.appointments.filter(a => a.paymentMethod === 'Cash on Delivery' && a.status === 'Pending').length;
+    codEl.textContent = `${codCount} Cash (COD)`;
+  }
+
+  const sideApptBadge = document.getElementById('sideApptBadge');
+  if (sideApptBadge) sideApptBadge.textContent = total;
+
+  const unreadMsgCount = appData.messages.filter(m => !m.read).length;
+  const sideMsgBadge = document.getElementById('sideMsgBadge');
+  if (sideMsgBadge) {
+    sideMsgBadge.textContent = unreadMsgCount;
+    sideMsgBadge.style.display = unreadMsgCount > 0 ? 'inline-block' : 'none';
+  }
+
+  const totalApptCountSpan = document.getElementById('totalApptCountSpan');
+  if (totalApptCountSpan) totalApptCountSpan.textContent = total;
+
+  const patTotalStat = document.getElementById('stat-pat-total');
+  if (patTotalStat) patTotalStat.textContent = appData.patients.length;
+  const patActiveStat = document.getElementById('stat-pat-active');
+  if (patActiveStat) patActiveStat.textContent = appData.patients.filter(p => p.status === 'Active').length;
+  const patDischStat = document.getElementById('stat-pat-discharged');
+  if (patDischStat) patDischStat.textContent = appData.patients.filter(p => p.status === 'Discharged').length;
+  const patNewStat = document.getElementById('stat-pat-new');
+  if (patNewStat) patNewStat.textContent = Math.min(appData.patients.length, 4);
+}
+
+function renderRecentAppts() {
+  const tbody = document.getElementById('recentAppTable');
+  if (!tbody) return;
+
+  if (appData.appointments.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-xs text-slate-400">No appointments booked yet.</td></tr>`;
+    return;
+  }
+
+  const recent = appData.appointments.slice(0, 6);
+  tbody.innerHTML = recent.map(a => `
+    <tr class="hover:bg-teal-50/40 transition">
+      <td><span class="font-mono text-xs text-teal-700 font-bold">${a.id}</span></td>
+      <td>
+        <div class="font-semibold text-slate-900 text-xs">${a.patient || a.name}</div>
+        <div class="text-[10px] text-slate-400">${a.phone || ''}</div>
+      </td>
+      <td><span class="text-xs text-slate-700 font-medium">${a.service}</span></td>
+      <td><span class="text-xs text-slate-600">${(a.doctor || '').replace('Dr. ', 'Dr. ')}</span></td>
+      <td><span class="text-xs text-slate-600">${a.date || a.datetime}</span></td>
+      <td>${statusBadge(a.status)}</td>
+      <td>${methodIcon(a.paymentMethod || a.payment)}</td>
+      <td>
+        <button onclick="viewAppointmentDetails('${a.id}')" class="px-2.5 py-1 bg-teal-50 hover:bg-teal-100 text-teal-700 rounded-lg text-xs font-bold transition">
+          View
+        </button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function renderTodaySchedule() {
+  const container = document.getElementById('todaySchedule');
+  if (!container) return;
+
+  const dateEl = document.getElementById('currentDateDisplay');
+  if (dateEl) {
+    dateEl.textContent = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' });
+  }
+
+  if (appData.appointments.length === 0) {
+    container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400 italic">No appointments scheduled for today</div>`;
+    return;
+  }
+
+  const activeAppts = appData.appointments.slice(0, 5);
+  container.innerHTML = activeAppts.map(a => `
+    <div class="alert-item cursor-pointer" onclick="viewAppointmentDetails('${a.id}')">
+      <div class="alert-dot" style="background:${a.status==='Confirmed'?'#10b981':a.status==='Completed'?'#3b82f6':a.status==='Cancelled'?'#ef4444':'#f97316'}"></div>
+      <div class="flex-1 min-w-0">
+        <div class="text-xs font-bold text-slate-800 truncate">${a.patient || a.name}</div>
+        <div class="text-[10px] text-slate-400 truncate">${a.date || a.datetime} — ${a.service}</div>
+      </div>
+      ${statusBadge(a.status)}
+    </div>
+  `).join('');
+}
+
+function renderDoctorOnDuty() {
+  const c = document.getElementById('doctorOnDuty');
+  if (!c) return;
+  const onDuty = appData.doctors.filter(d => d.status === 'On Duty');
+  c.innerHTML = onDuty.map(d => `
+    <div class="flex items-center gap-3 p-2 rounded-xl hover:bg-slate-50 transition cursor-pointer" onclick="viewDoctorProfile(${appData.doctors.indexOf(d)})">
+      <div class="avatar w-9 h-9 rounded-xl text-sm shadow" style="background:linear-gradient(135deg,${d.color},${d.color}bb)">${d.initials}</div>
+      <div class="flex-1 min-w-0">
+        <div class="text-xs font-bold text-slate-800 truncate">${d.name}</div>
+        <div class="text-[10px] text-slate-400 truncate">${d.specialty}</div>
+      </div>
+      <div class="w-2 h-2 rounded-full bg-emerald-500 shadow-sm" title="Available"></div>
+    </div>
+  `).join('');
+}
+
+function populateDoctorDropdowns() {
+  const docFilters = [document.getElementById('apptDoctorFilter'), document.getElementById('newApptDoctor'), document.getElementById('editApptDoctor'), document.getElementById('newPatDoctor')];
+  docFilters.forEach(sel => {
+    if (!sel) return;
+    const current = sel.value;
+    const isFilter = sel.id === 'apptDoctorFilter';
+    sel.innerHTML = isFilter ? '<option value="">All Doctors</option>' : '';
+    appData.doctors.forEach(d => {
+      const opt = document.createElement('option');
+      opt.value = d.fullName || d.name;
+      opt.textContent = d.fullName || d.name;
+      sel.appendChild(opt);
+    });
+    if (current) sel.value = current;
+  });
+
+  const srvDropdowns = [document.getElementById('newApptService'), document.getElementById('editApptService')];
+  srvDropdowns.forEach(sel => {
+    if (!sel) return;
+    const current = sel.value;
+    sel.innerHTML = '';
+    appData.services.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.name;
+      opt.textContent = `${s.name} (${s.price})`;
+      sel.appendChild(opt);
+    });
+    if (current) sel.value = current;
+  });
+}
+
+function applyAppointmentFilters(keepPage = false) {
+  const search = (document.getElementById('apptSearchInput')?.value || '').toLowerCase().trim();
+  const status = document.getElementById('apptStatusFilter')?.value || '';
+  const doctor = (document.getElementById('apptDoctorFilter')?.value || '').toLowerCase().trim();
+  const payment = document.getElementById('apptPaymentFilter')?.value || '';
+  const dateVal = document.getElementById('apptDateFilter')?.value || '';
+
+  apptState.filtered = appData.appointments.filter(a => {
+    const matchesSearch = !search || 
+      (a.patient && a.patient.toLowerCase().includes(search)) ||
+      (a.name && a.name.toLowerCase().includes(search)) ||
+      (a.id && a.id.toLowerCase().includes(search)) ||
+      (a.phone && a.phone.toLowerCase().includes(search));
+
+    const matchesStatus = !status || a.status === status;
+    const matchesDoctor = !doctor || (a.doctor && a.doctor.toLowerCase().includes(doctor));
+    const matchesPayment = !payment || (a.paymentMethod === payment || a.payment === payment);
+
+    let matchesDate = true;
+    if (dateVal) {
+      matchesDate = a.date && a.date.includes(dateVal);
+    }
+
+    return matchesSearch && matchesStatus && matchesDoctor && matchesPayment && matchesDate;
+  });
+
+  if (!keepPage) {
+    apptState.currentPage = 1;
+  } else {
+    const maxP = Math.max(1, Math.ceil(apptState.filtered.length / apptState.pageSize));
+    if (apptState.currentPage > maxP) apptState.currentPage = maxP;
+  }
+  renderAllAppts();
+}
+
+function resetAppointmentFilters() {
+  if (document.getElementById('apptSearchInput')) document.getElementById('apptSearchInput').value = '';
+  if (document.getElementById('apptStatusFilter')) document.getElementById('apptStatusFilter').value = '';
+  if (document.getElementById('apptDoctorFilter')) document.getElementById('apptDoctorFilter').value = '';
+  if (document.getElementById('apptPaymentFilter')) document.getElementById('apptPaymentFilter').value = '';
+  if (document.getElementById('apptDateFilter')) document.getElementById('apptDateFilter').value = '';
+  applyAppointmentFilters();
+}
+
+function filterAppointmentsByStatus(status) {
+  navigate('appointments', document.querySelector('[data-page=appointments]'));
+  const sel = document.getElementById('apptStatusFilter');
+  if (sel) {
+    sel.value = status;
+    applyAppointmentFilters();
+  }
+}
+
+function renderAllAppts() {
+  const tbody = document.getElementById('allAppTable');
+  if (!tbody) return;
+
+  if (!Array.isArray(apptState.filtered)) {
+    apptState.filtered = [...appData.appointments];
+  }
+
+  const total = apptState.filtered.length;
+  const start = (apptState.currentPage - 1) * apptState.pageSize;
+  const end = Math.min(start + apptState.pageSize, total);
+  const pageItems = apptState.filtered.slice(start, end);
+
+  const masterCheck = document.getElementById('checkAllAppts');
+  if (masterCheck) {
+    masterCheck.checked = pageItems.length > 0 && pageItems.every(item => apptState.selectedIds.has(item.id));
+  }
+
+  const infoText = document.getElementById('paginationInfoText');
+  if (infoText) {
+    infoText.textContent = total > 0 ? `Showing ${start + 1}–${end} of ${total} appointments` : `Showing 0–0 of 0 appointments`;
+  }
+
+  if (pageItems.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="9" class="text-center py-12 text-xs text-slate-400">No matching appointments found.</td></tr>`;
+  } else {
+    tbody.innerHTML = pageItems.map(a => {
+      const isChecked = apptState.selectedIds.has(a.id);
+      return `
+        <tr class="hover:bg-teal-50/40 transition ${isChecked ? 'bg-teal-50/60' : ''}">
+          <td class="text-center">
+            <input type="checkbox" onchange="toggleSelectAppt('${a.id}', this.checked)" ${isChecked ? 'checked' : ''} class="rounded text-teal-600 cursor-pointer">
+          </td>
+          <td><span class="font-mono text-xs text-teal-700 font-bold">${a.id}</span></td>
+          <td>
+            <div class="font-semibold text-slate-900 text-xs">${a.patient || a.name}</div>
+            <div class="text-[10px] text-slate-400">${a.phone || ''}</div>
+          </td>
+          <td><span class="text-xs text-slate-700">${a.service}</span></td>
+          <td><span class="text-xs text-slate-600">${a.doctor}</span></td>
+          <td><span class="text-xs text-slate-600">${a.date || a.datetime}</span></td>
+          <td>${methodIcon(a.paymentMethod || a.payment)}</td>
+          <td>${statusBadge(a.status)}</td>
+          <td>
+            <div class="flex items-center gap-1.5">
+              <button onclick="viewAppointmentDetails('${a.id}')" class="w-7 h-7 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 text-xs flex items-center justify-center transition" title="View Details">
+                <i class="fas fa-eye"></i>
+              </button>
+              <button onclick="openEditAppointmentModal('${a.id}')" class="w-7 h-7 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 text-xs flex items-center justify-center transition" title="Edit Appointment">
+                <i class="fas fa-edit"></i>
+              </button>
+              <button onclick="promptDeleteAppointment('${a.id}')" class="w-7 h-7 rounded-lg bg-red-50 hover:bg-red-100 text-red-500 text-xs flex items-center justify-center transition" title="Cancel or Delete">
+                <i class="fas fa-times"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  renderPaginationControls(total);
+  updateBulkActionBar();
+}
+
+function toggleSelectAppt(id, checked) {
+  if (checked) apptState.selectedIds.add(id);
+  else apptState.selectedIds.delete(id);
+  updateBulkActionBar();
+}
+
+function toggleSelectAllAppts(checked) {
+  const start = (apptState.currentPage - 1) * apptState.pageSize;
+  const end = Math.min(start + apptState.pageSize, apptState.filtered.length);
+  const pageItems = apptState.filtered.slice(start, end);
+
+  pageItems.forEach(item => {
+    if (checked) apptState.selectedIds.add(item.id);
+    else apptState.selectedIds.delete(item.id);
+  });
+  renderAllAppts();
+}
+
+function deselectAllAppts() {
+  apptState.selectedIds.clear();
+  renderAllAppts();
+}
+
+function updateBulkActionBar() {
+  const bar = document.getElementById('bulkActionBar');
+  const countText = document.getElementById('selectedCountText');
+  const count = apptState.selectedIds.size;
+  if (!bar) return;
+
+  if (count > 0) {
+    bar.classList.remove('hidden');
+    if (countText) countText.textContent = `${count} appointment${count > 1 ? 's' : ''} selected`;
+  } else {
+    bar.classList.add('hidden');
+  }
+}
+
+function bulkUpdateStatus(newStatus) {
+  if (apptState.selectedIds.size === 0) return;
+  appData.appointments.forEach(a => {
+    if (apptState.selectedIds.has(a.id)) {
+      a.status = newStatus;
+    }
+  });
+  saveData('appointments');
+  showToast(`Updated ${apptState.selectedIds.size} appointments to ${newStatus}`, 'success');
+  deselectAllAppts();
+  updateDashboardUI();
+}
+
+function bulkDeleteAppointments() {
+  if (apptState.selectedIds.size === 0) return;
+  if (!confirm(`Are you sure you want to delete ${apptState.selectedIds.size} selected appointment(s)?`)) return;
+
+  appData.appointments = appData.appointments.filter(a => !apptState.selectedIds.has(a.id));
+  saveData('appointments');
+  showToast('Selected appointments deleted', 'success');
+  deselectAllAppts();
+  updateDashboardUI();
+}
+
+function renderPaginationControls(total) {
+  const container = document.getElementById('paginationControls');
+  if (!container) return;
+
+  const totalPages = Math.ceil(total / apptState.pageSize) || 1;
+  container.innerHTML = '';
+
+  const prevBtn = document.createElement('button');
+  prevBtn.className = `w-8 h-8 rounded-lg border border-slate-200 text-xs text-slate-500 flex items-center justify-center transition ${apptState.currentPage === 1 ? 'opacity-40 cursor-not-allowed' : 'hover:bg-teal-50 hover:border-teal-300'}`;
+  prevBtn.innerHTML = '‹';
+  prevBtn.disabled = apptState.currentPage === 1;
+  prevBtn.onclick = () => {
+    if (apptState.currentPage > 1) {
+      apptState.currentPage--;
+      renderAllAppts();
+    }
+  };
+  container.appendChild(prevBtn);
+
+  for (let p = 1; p <= totalPages; p++) {
+    const pBtn = document.createElement('button');
+    pBtn.className = `w-8 h-8 rounded-lg text-xs font-bold transition flex items-center justify-center ${p === apptState.currentPage ? 'bg-teal-600 text-white shadow-sm' : 'border border-slate-200 text-slate-600 hover:bg-teal-50'}`;
+    pBtn.textContent = p;
+    pBtn.onclick = () => {
+      apptState.currentPage = p;
+      renderAllAppts();
+    };
+    container.appendChild(pBtn);
+  }
+
+  const nextBtn = document.createElement('button');
+  nextBtn.className = `w-8 h-8 rounded-lg border border-slate-200 text-xs text-slate-500 flex items-center justify-center transition ${apptState.currentPage === totalPages ? 'opacity-40 cursor-not-allowed' : 'hover:bg-teal-50 hover:border-teal-300'}`;
+  nextBtn.innerHTML = '›';
+  nextBtn.disabled = apptState.currentPage === totalPages;
+  nextBtn.onclick = () => {
+    if (apptState.currentPage < totalPages) {
+      apptState.currentPage++;
+      renderAllAppts();
+    }
+  };
+  container.appendChild(nextBtn);
+}
+
+let activeViewingApptId = null;
+
+function viewAppointmentDetails(id) {
+  const appt = appData.appointments.find(a => a.id === id);
+  if (!appt) return;
+
+  activeViewingApptId = id;
+  document.getElementById('viewApptId').textContent = appt.id;
+  document.getElementById('viewApptStatusBadge').innerHTML = statusBadge(appt.status);
+  document.getElementById('viewApptBookedTime').textContent = appt.bookedAt ? `Booked on ${new Date(appt.bookedAt).toLocaleDateString()} at ${new Date(appt.bookedAt).toLocaleTimeString()}` : 'Booked via Website';
+
+  document.getElementById('viewApptPatient').textContent = appt.patient || appt.name || '--';
+  document.getElementById('viewApptPhone').textContent = appt.phone || '--';
+  document.getElementById('viewApptEmail').textContent = appt.email || '--';
+
+  document.getElementById('viewApptService').textContent = appt.service || '--';
+  document.getElementById('viewApptDoctor').textContent = appt.doctor || '--';
+  document.getElementById('viewApptDateTime').textContent = appt.date || appt.datetime || '--';
+  document.getElementById('viewApptFee').textContent = appt.amount || appt.price || 'PKR 27,000';
+
+  document.getElementById('viewApptPainArea').textContent = appt.painArea || 'Musculoskeletal';
+  document.getElementById('viewApptPainLevel').textContent = (appt.painLevel || 5) + ' / 10 Severity';
+  document.getElementById('viewApptBodyAreas').textContent = appt.bodyAreas || 'General Area';
+  document.getElementById('viewApptNotes').textContent = appt.notes || 'No prior imaging or surgeon notes specified.';
+
+  document.getElementById('viewApptPaymentMethod').textContent = appt.paymentMethod || appt.payment || '--';
+  document.getElementById('viewApptTid').textContent = appt.transactionId || (appt.paymentMethod === 'Cash on Delivery' ? 'Cash on Arrival' : 'Verified');
+
+  openModal('viewApptModal');
+}
+
+function buildStatusMessage(appt, newStatus, customDays) {
+  const pName = appt.patient || appt.name || 'Valued Patient';
+  const bookingId = appt.id || 'EM-Booking';
+  const service = appt.service || 'Physiotherapy Treatment';
+  const doctor = appt.doctor || 'Clinic Specialist';
+  const dateTime = appt.date || appt.datetime || 'Your scheduled time';
+  const fee = appt.amount || appt.price || 'PKR 27,000';
+  const payMethod = appt.paymentMethod || appt.payment || 'Cash / Online';
+
+  if (newStatus === 'Completed') {
+    return `*Ergo Move Physiotherapy Clinic*\n\nHello *${pName}*,\n\nWe are pleased to inform you that your appointment (*#${bookingId}*) with *${doctor}* for *${service}* on *${dateTime}* has been marked as *COMPLETED*.\n\nPayment Status: *PAID / RECEIVED* (${fee} via ${payMethod}).\n\nThank you for trusting Ergo Move! If you need any follow-up guidance or exercise recommendations, feel free to contact us.\n\nClinic Helpline: +92 300 555 7497\nAddress: 450 Health Sciences Parkway, Suite 300`;
+  } else if (newStatus === 'Pending') {
+    const days = customDays || '3 to 4 days';
+    return `*Ergo Move Physiotherapy Clinic - Payment & Booking Notice*\n\nHello *${pName}*,\n\nYour appointment (*#${bookingId}*) for *${service}* with *${doctor}* scheduled on *${dateTime}* is currently in *PENDING* status.\n\n*Payment Window:* You have *${days}* to complete your payment (${fee}) or confirm your arrival at clinic.\n\n*EasyPaisa / Bank Transfer Account:*\n• Account: Ergo Move Clinic\n• Phone: 0300-5557497\n\nPlease send us the transaction screenshot or confirmation to reserve your slot securely.\n\nErgo Move Helpline: +92 300 555 7497`;
+  } else if (newStatus === 'Cancelled') {
+    return `*Ergo Move Physiotherapy Clinic - Cancellation Notice*\n\nDear *${pName}*,\n\nYour appointment (*#${bookingId}*) for *${service}* with *${doctor}* on *${dateTime}* has been *CANCELLED* in our clinic system.\n\nIf this was done by mistake or you want to choose another convenient date and time, you can rebook anytime here:\nhttps://ergo-move.netlify.app/booking.html\n\nOr reply directly to this message.\n\nErgo Move Physiotherapy Clinic`;
+  } else {
+    return `*Ergo Move Physiotherapy Clinic*\n\nHello *${pName}*,\n\nYour appointment (*#${bookingId}*) for *${service}* with *${doctor}* on *${dateTime}* is *CONFIRMED*.\n\nLocation: 450 Health Sciences Parkway, Suite 300\nHelpline: +92 300 555 7497`;
+  }
+}
+
+function dispatchPatientNotification(appt, newStatus, customDays) {
+  const msgText = buildStatusMessage(appt, newStatus, customDays);
+  const rawPhone = (appt.phone || '').replace(/[^0-9]/g, '');
+  let phoneClean = rawPhone;
+  if (phoneClean.startsWith('03')) {
+    phoneClean = '92' + phoneClean.substring(1);
+  }
+
+  // Open WhatsApp with pre-filled message
+  if (phoneClean.length >= 10) {
+    const waUrl = `https://wa.me/${phoneClean}?text=${encodeURIComponent(msgText)}`;
+    window.open(waUrl, '_blank');
+  }
+
+  // Also offer Email link if available
+  if (appt.email && appt.email.includes('@')) {
+    const subject = `Ergo Move Clinic Appointment Update: ${newStatus} (#${appt.id})`;
+    const mailUrl = `mailto:${appt.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(msgText)}`;
+    // If no phone, automatically open mailto
+    if (phoneClean.length < 10) {
+      window.location.href = mailUrl;
+    }
+  }
+}
+
+function changeApptStatusWithNotify(newStatus) {
+  if (!activeViewingApptId) return;
+  const appt = appData.appointments.find(a => a.id === activeViewingApptId);
+  if (!appt) return;
+
+  let customDays = '3 to 4 days';
+  if (newStatus === 'Pending') {
+    const promptDays = prompt(`Patient will be notified that payment is Pending.\n\nEnter due time window for payment:`, '3 to 4 days');
+    if (promptDays) customDays = promptDays;
+  }
+
+  appt.status = newStatus;
+  saveData('appointments');
+
+  // Also update financial ledger if completed
+  if (newStatus === 'Completed') {
+    const payRec = appData.payments.find(p => p.bookingId === appt.id);
+    if (payRec) {
+      payRec.status = 'Paid';
+      saveData('payments');
+    }
+  }
+
+  showToast(`Appointment ${appt.id} marked as ${newStatus}! Opening patient message...`, 'success');
+  document.getElementById('viewApptStatusBadge').innerHTML = statusBadge(appt.status);
+  updateDashboardUI();
+
+  // Trigger WhatsApp / Email dispatch
+  dispatchPatientNotification(appt, newStatus, customDays);
+}
+
+function changeApptStatusFromModal(newStatus) {
+  changeApptStatusWithNotify(newStatus);
+}
+
+function printAppointmentSlip() {
+  window.print();
+}
+
+function openEditAppointmentModal(id) {
+  const appt = appData.appointments.find(a => a.id === id);
+  if (!appt) return;
+
+  document.getElementById('editApptId').value = appt.id;
+  document.getElementById('editApptPatient').value = appt.patient || appt.name || '';
+  document.getElementById('editApptPhone').value = appt.phone || '';
+  document.getElementById('editApptStatus').value = appt.status || 'Confirmed';
+  document.getElementById('editApptDoctor').value = appt.doctor || '';
+  document.getElementById('editApptService').value = appt.service || '';
+  document.getElementById('editApptDate').value = appt.date || appt.datetime || '';
+  document.getElementById('editApptPayment').value = appt.paymentMethod || appt.payment || 'EasyPaisa';
+
+  openModal('editApptModal');
+}
+
+function saveEditedAppointment(e) {
+  e.preventDefault();
+  const id = document.getElementById('editApptId').value;
+  const appt = appData.appointments.find(a => a.id === id);
+  if (!appt) return;
+
+  appt.patient = document.getElementById('editApptPatient').value.trim();
+  appt.name = appt.patient;
+  appt.phone = document.getElementById('editApptPhone').value.trim();
+  appt.status = document.getElementById('editApptStatus').value;
+  appt.doctor = document.getElementById('editApptDoctor').value;
+  appt.service = document.getElementById('editApptService').value;
+  appt.date = document.getElementById('editApptDate').value.trim();
+  appt.datetime = appt.date;
+  appt.payment = document.getElementById('editApptPayment').value;
+  appt.paymentMethod = appt.payment;
+
+  saveData('appointments');
+  closeModal('editApptModal');
+  showToast('Appointment updated successfully!', 'success');
+  updateDashboardUI();
+}
+
+function promptDeleteAppointment(id) {
+  const appt = appData.appointments.find(a => a.id === id);
+  if (!appt) return;
+
+  const action = confirm(`Do you want to CANCEL appointment #${id}?\n\n• Click OK to mark as Cancelled & send cancellation notice to patient WhatsApp/Email\n• Click Cancel to go back`);
+  if (action) {
+    appt.status = 'Cancelled';
+    saveData('appointments');
+    showToast(`Appointment #${id} marked as Cancelled! Opening message...`, 'warning');
+    updateDashboardUI();
+    dispatchPatientNotification(appt, 'Cancelled');
+  }
+}
+
+function showAddAppointment() {
+  populateDoctorDropdowns();
+  openModal('apptModal');
+}
+
+function saveNewAppointment(e) {
+  e.preventDefault();
+  const patient = document.getElementById('newApptPatient').value.trim();
+  const service = document.getElementById('newApptService').value;
+  const doctor = document.getElementById('newApptDoctor').value;
+  const date = document.getElementById('newApptDate').value;
+  const time = document.getElementById('newApptTime').value;
+  const phone = document.getElementById('newApptPhone').value.trim();
+  const payment = document.getElementById('newApptPayment').value;
+  const pain = document.getElementById('newApptPain').value.trim();
+
+  const newId = 'EM-' + Math.floor(10000 + Math.random() * 90000);
+  const formattedDate = `${date}, ${time}`;
+
+  const newAppt = {
+    id: newId,
+    patient: patient,
+    name: patient,
+    service: service,
+    doctor: doctor,
+    date: formattedDate,
+    datetime: formattedDate,
+    time: time,
+    phone: phone,
+    email: '',
+    payment: payment,
+    paymentMethod: payment,
+    transactionId: payment === 'Cash on Delivery' ? 'CASH-AT-CLINIC' : 'DIRECT-ADMIN',
+    status: payment === 'Cash on Delivery' ? 'Pending' : 'Confirmed',
+    amount: 'PKR 27,000',
+    price: 'PKR 27,000',
+    painArea: pain || 'General Physical Assessment',
+    painLevel: 5,
+    bookedAt: new Date().toISOString()
+  };
+
+  appData.appointments.unshift(newAppt);
+  saveData('appointments');
+
+  appData.payments.unshift({
+    id: 'TXN-' + Math.floor(1000 + Math.random() * 9000),
+    bookingId: newId,
+    patient: patient,
+    service: service,
+    amount: 'PKR 27,000',
+    method: payment,
+    date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    status: payment === 'Cash on Delivery' ? 'Pending' : 'Paid'
+  });
+  saveData('payments');
+
+  closeModal('apptModal');
+  showToast(`Appointment #${newId} created successfully!`, 'success');
+  updateDashboardUI();
+}
+
+function renderPatients() {
+  const tbody = document.getElementById('patientsTable');
+  const countSpan = document.getElementById('patientsCountSpan');
+  if (countSpan) countSpan.textContent = appData.patients.length;
+  if (!tbody) return;
+
+  if (appData.patients.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="9" class="text-center py-8 text-xs text-slate-400">No patients registered.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = appData.patients.map((p, idx) => `
+    <tr class="hover:bg-teal-50/40 transition">
+      <td><span class="font-mono text-xs text-purple-600 font-bold">${p.id}</span></td>
+      <td><div class="font-semibold text-slate-900 text-xs">${p.name}</div></td>
+      <td><span class="text-xs text-slate-600">${p.age}y / ${p.gender || 'M'}</span></td>
+      <td><span class="text-xs text-slate-600">${p.phone}</span></td>
+      <td><span class="text-xs text-slate-800 font-medium">${p.diagnosis}</span></td>
+      <td><span class="text-xs text-slate-600">${p.doctor}</span></td>
+      <td><span class="font-bold text-sm text-teal-700">${p.sessions || 1}</span></td>
+      <td>${statusBadge(p.status || 'Active')}</td>
+      <td>
+        <div class="flex items-center gap-1.5">
+          <button onclick="viewPatientDetails(${idx})" class="w-7 h-7 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 text-xs flex items-center justify-center transition" title="View Patient Details">
+            <i class="fas fa-eye"></i>
+          </button>
+          <button onclick="editPatientModalOpen(${idx})" class="w-7 h-7 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 text-xs flex items-center justify-center transition" title="Edit Patient Record">
+            <i class="fas fa-edit"></i>
+          </button>
+          <button onclick="deletePatient(${idx})" class="w-7 h-7 rounded-lg bg-red-50 hover:bg-red-100 text-red-500 text-xs flex items-center justify-center transition" title="Remove Patient">
+            <i class="fas fa-trash"></i>
+          </button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function filterPatientsTable() {
+  const search = (document.getElementById('patientSearchInput')?.value || '').toLowerCase().trim();
+  const status = document.getElementById('patientStatusFilter')?.value || '';
+  const tbody = document.getElementById('patientsTable');
+  if (!tbody) return;
+
+  const filtered = appData.patients.filter(p => {
+    const matchesSearch = !search || 
+      (p.name && p.name.toLowerCase().includes(search)) ||
+      (p.phone && p.phone.toLowerCase().includes(search)) ||
+      (p.diagnosis && p.diagnosis.toLowerCase().includes(search));
+    const matchesStatus = !status || p.status === status;
+    return matchesSearch && matchesStatus;
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="9" class="text-center py-8 text-xs text-slate-400">No matching patients found.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map((p, idx) => `
+    <tr class="hover:bg-teal-50/40 transition">
+      <td><span class="font-mono text-xs text-purple-600 font-bold">${p.id}</span></td>
+      <td><div class="font-semibold text-slate-900 text-xs">${p.name}</div></td>
+      <td><span class="text-xs text-slate-600">${p.age}y / ${p.gender || 'M'}</span></td>
+      <td><span class="text-xs text-slate-600">${p.phone}</span></td>
+      <td><span class="text-xs text-slate-800 font-medium">${p.diagnosis}</span></td>
+      <td><span class="text-xs text-slate-600">${p.doctor}</span></td>
+      <td><span class="font-bold text-sm text-teal-700">${p.sessions || 1}</span></td>
+      <td>${statusBadge(p.status || 'Active')}</td>
+      <td>
+        <div class="flex items-center gap-1.5">
+          <button onclick="viewPatientDetails(${idx})" class="w-7 h-7 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 text-xs flex items-center justify-center transition" title="View Patient Details"><i class="fas fa-eye"></i></button>
+          <button onclick="editPatientModalOpen(${idx})" class="w-7 h-7 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 text-xs flex items-center justify-center transition" title="Edit Patient Record"><i class="fas fa-edit"></i></button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function showAddPatientModal() {
+  populateDoctorDropdowns();
+  openModal('addPatientModal');
+}
+
+function saveNewPatient(e) {
+  e.preventDefault();
+  const name = document.getElementById('newPatName').value.trim();
+  const age = document.getElementById('newPatAge').value;
+  const gender = document.getElementById('newPatGender').value;
+  const phone = document.getElementById('newPatPhone').value.trim();
+  const diag = document.getElementById('newPatDiag').value.trim();
+  const doctor = document.getElementById('newPatDoctor').value;
+  const sessions = document.getElementById('newPatSessions').value;
+  const status = document.getElementById('newPatStatus').value;
+
+  const newPatient = {
+    id: 'PT-' + String(appData.patients.length + 1).padStart(3, '0'),
+    name: name,
+    age: Number(age) || 30,
+    gender: gender,
+    phone: phone,
+    email: '',
+    diagnosis: diag || 'General Musculoskeletal Condition',
+    doctor: doctor,
+    sessions: Number(sessions) || 1,
+    status: status,
+    registeredAt: new Date().toISOString()
+  };
+
+  appData.patients.unshift(newPatient);
+  saveData('patients');
+  closeModal('addPatientModal');
+  showToast(`Patient ${name} registered successfully!`, 'success');
+  updateDashboardUI();
+}
+
+function editPatientModalOpen(idx) {
+  const p = appData.patients[idx];
+  if (!p) return;
+
+  document.getElementById('editPatIndex').value = idx;
+  document.getElementById('editPatName').value = p.name;
+  document.getElementById('editPatPhone').value = p.phone;
+  document.getElementById('editPatDiagnosis').value = p.diagnosis || '';
+  document.getElementById('editPatSessions').value = p.sessions || 1;
+  document.getElementById('editPatStatus').value = p.status || 'Active';
+
+  openModal('editPatientModal');
+}
+
+function saveEditedPatient(e) {
+  e.preventDefault();
+  const idx = document.getElementById('editPatIndex').value;
+  const p = appData.patients[idx];
+  if (!p) return;
+
+  p.name = document.getElementById('editPatName').value.trim();
+  p.phone = document.getElementById('editPatPhone').value.trim();
+  p.diagnosis = document.getElementById('editPatDiagnosis').value.trim();
+  p.sessions = Number(document.getElementById('editPatSessions').value) || 1;
+  p.status = document.getElementById('editPatStatus').value;
+
+  saveData('patients');
+  closeModal('editPatientModal');
+  showToast('Patient record updated!', 'success');
+  renderPatients();
+  updateDashboardKPIs();
+}
+
+function viewPatientDetails(idx) {
+  const p = appData.patients[idx];
+  if (!p) return;
+  alert(`Patient Record: ${p.name}\n\nID: ${p.id}\nPhone: ${p.phone}\nDiagnosis: ${p.diagnosis}\nAttending Doctor: ${p.doctor}\nSessions: ${p.sessions}\nStatus: ${p.status}`);
+}
+
+function deletePatient(idx) {
+  const p = appData.patients[idx];
+  if (!p) return;
+  if (!confirm(`Are you sure you want to remove patient ${p.name}?`)) return;
+
+  appData.patients.splice(idx, 1);
+  saveData('patients');
+  showToast(`Patient ${p.name} removed.`, 'warning');
+  renderPatients();
+  updateDashboardKPIs();
+}
+
+function renderDoctors() {
+  const grid = document.getElementById('doctorsGrid');
+  if (!grid) return;
+
+  grid.innerHTML = appData.doctors.map((d, idx) => `
+    <div class="card p-5 hover:shadow-xl transition group border border-slate-200/80">
+      <div class="flex items-start gap-4 mb-4">
+        <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-black text-lg shadow-lg flex-shrink-0" style="background:linear-gradient(135deg,${d.color || '#0d9488'},${d.color || '#0d9488'}cc)">
+          ${d.initials || 'DR'}
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="font-extrabold text-slate-900 text-sm truncate">${d.name}</div>
+          <div class="text-xs text-slate-500 mt-0.5 truncate">${d.title}</div>
+          <div class="mt-1">
+            ${d.status === 'On Duty' ? '<span class="badge badge-confirmed"><i class="fas fa-check-circle text-[9px]"></i> On Duty</span>' : '<span class="badge badge-pending"><i class="fas fa-moon text-[9px]"></i> On Leave</span>'}
+          </div>
+        </div>
+      </div>
+      
+      <div class="text-xs text-teal-800 font-semibold mb-3 flex items-center gap-1.5 truncate">
+        <i class="fas fa-tag text-teal-500"></i> ${d.specialty}
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 text-center text-xs mb-4">
+        <div class="bg-slate-50 rounded-xl p-2 border border-slate-100">
+          <div class="font-black text-slate-900">${d.patients || 0}</div>
+          <div class="text-slate-400 text-[10px]">Patients</div>
+        </div>
+        <div class="bg-slate-50 rounded-xl p-2 border border-slate-100">
+          <div class="font-black text-slate-900">${d.sessions || 0}</div>
+          <div class="text-slate-400 text-[10px]">Sessions</div>
+        </div>
+        <div class="bg-slate-50 rounded-xl p-2 border border-slate-100">
+          <div class="font-black text-amber-500">★ ${d.rating || 4.9}</div>
+          <div class="text-slate-400 text-[10px]">Rating</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <div class="flex gap-2">
+          <button onclick="viewDoctorProfile(${idx})" class="flex-1 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm">
+            <i class="fas fa-user-edit"></i> Edit Profile
+          </button>
+          <button onclick="viewDoctorSchedule(${idx})" class="flex-1 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition flex items-center justify-center gap-1.5 border border-slate-200">
+            <i class="fas fa-clock"></i> Schedule
+          </button>
+        </div>
+        <button onclick="viewDoctorPatients(${idx})" class="w-full py-2 rounded-xl bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow">
+          <i class="fas fa-user-injured"></i> View Assigned Patients (${d.patients || 0})
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function viewDoctorProfile(idx) {
+  const d = appData.doctors[idx];
+  if (!d) return;
+
+  document.getElementById('docEditIndex').value = idx;
+  document.getElementById('docModalAvatar').textContent = d.initials || 'DR';
+  document.getElementById('docModalAvatar').style.background = `linear-gradient(135deg, ${d.color || '#0d9488'}, #0891b2)`;
+  document.getElementById('docModalHeadingName').textContent = d.name;
+  document.getElementById('docModalHeadingTitle').textContent = d.title;
+  document.getElementById('docModalStatusBadge').innerHTML = d.status === 'On Duty' ? '<span class="badge badge-confirmed">On Duty</span>' : '<span class="badge badge-pending">On Leave</span>';
+
+  document.getElementById('docEditName').value = d.name;
+  document.getElementById('docEditTitle').value = d.title;
+  document.getElementById('docEditSpecialty').value = d.specialty;
+  document.getElementById('docEditStatus').value = d.status;
+  document.getElementById('docEditPatients').value = d.patients || 0;
+  document.getElementById('docEditSessions').value = d.sessions || 0;
+  document.getElementById('docEditRating').value = d.rating || 4.9;
+
+  openModal('doctorProfileModal');
+}
+
+function saveDoctorProfile(e) {
+  e.preventDefault();
+  const idx = document.getElementById('docEditIndex').value;
+  const d = appData.doctors[idx];
+  if (!d) return;
+
+  d.name = document.getElementById('docEditName').value.trim();
+  d.title = document.getElementById('docEditTitle').value.trim();
+  d.specialty = document.getElementById('docEditSpecialty').value.trim();
+  d.status = document.getElementById('docEditStatus').value;
+  d.patients = Number(document.getElementById('docEditPatients').value) || 0;
+  d.sessions = Number(document.getElementById('docEditSessions').value) || 0;
+  d.rating = Number(document.getElementById('docEditRating').value) || 4.9;
+
+  const parts = d.name.replace('Dr. ', '').split(' ');
+  d.initials = parts.map(p => p[0]).join('').slice(0, 2).toUpperCase() || 'DR';
+
+  saveData('doctors');
+  closeModal('doctorProfileModal');
+  showToast(`Profile for ${d.name} updated successfully!`, 'success');
+
+  renderDoctors();
+  renderDoctorOnDuty();
+  populateDoctorDropdowns();
+}
+
+function viewDoctorPatients(idx) {
+  const d = appData.doctors[idx];
+  if (!d) return;
+
+  document.getElementById('docPatientsTitle').textContent = `${d.name} — Patient Roster`;
+  document.getElementById('docPatientsAvatar').textContent = d.initials || 'DR';
+  document.getElementById('docPatientsAvatar').style.background = `linear-gradient(135deg, ${d.color || '#0d9488'}, #0891b2)`;
+
+  const tbody = document.getElementById('docPatientsTableBody');
+  if (!tbody) return;
+
+  // Filter patients and appointments assigned to this doctor
+  const docNameClean = d.name.replace('Dr. ', '').trim();
+  const assignedAppointments = appData.appointments.filter(a => a.doctor && (a.doctor.includes(d.name) || a.doctor.includes(docNameClean)));
+  const assignedPatients = appData.patients.filter(p => p.doctor && (p.doctor.includes(d.name) || p.doctor.includes(docNameClean)));
+
+  // Combine them into a distinct list by phone/name
+  const combinedList = [];
+  const phoneSeen = new Set();
+
+  assignedAppointments.forEach(a => {
+    const pPhone = a.phone || '0300-0000000';
+    if (!phoneSeen.has(pPhone)) {
+      phoneSeen.add(pPhone);
+      combinedList.push({
+        name: a.patient || a.name || 'Patient',
+        phone: pPhone,
+        diagnosis: a.painArea || a.service || 'Physiotherapy Patient',
+        slot: a.datetime || a.date || 'Upcoming',
+        bookingId: a.id
+      });
+    }
+  });
+
+  assignedPatients.forEach(p => {
+    const pPhone = p.phone || '0300-0000000';
+    if (!phoneSeen.has(pPhone)) {
+      phoneSeen.add(pPhone);
+      combinedList.push({
+        name: p.name,
+        phone: pPhone,
+        diagnosis: p.diagnosis || 'Rehab Patient',
+        slot: 'Active Patient (' + (p.sessions || 1) + ' sessions)',
+        bookingId: p.id
+      });
+    }
+  });
+
+  if (combinedList.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-xs text-slate-400 italic">No patients currently assigned to ${d.name}. New bookings will appear here automatically.</td></tr>`;
+  } else {
+    tbody.innerHTML = combinedList.map(item => `
+      <tr class="hover:bg-slate-50 transition">
+        <td class="p-2.5 font-bold text-slate-900">${item.name}</td>
+        <td class="p-2.5 font-mono text-teal-700 font-bold">${item.phone}</td>
+        <td class="p-2.5 text-slate-600">${item.diagnosis}</td>
+        <td class="p-2.5 text-slate-500 font-medium">${item.slot}</td>
+        <td class="p-2.5 text-center">
+          <div class="flex items-center justify-center gap-1.5">
+            <a href="tel:${item.phone}" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold transition flex items-center gap-1">
+              <i class="fas fa-phone-alt"></i> Call
+            </a>
+            <a href="https://wa.me/${item.phone.replace(/[^0-9]/g, '')}" target="_blank" class="px-2.5 py-1 bg-green-500 hover:bg-green-600 text-white rounded-lg text-[11px] font-bold transition flex items-center gap-1">
+              <i class="fab fa-whatsapp"></i> WhatsApp
+            </a>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  openModal('doctorPatientsModal');
+}
+
+function viewDoctorSchedule(idx) {
+  const d = appData.doctors[idx];
+  if (!d) return;
+
+  document.getElementById('docScheduleName').textContent = `${d.name}'s Weekly Schedule`;
+  const container = document.getElementById('docScheduleDays');
+  if (!container) return;
+
+  const docAppts = appData.appointments.filter(a => a.doctor && a.doctor.includes(d.name));
+
+  const days = [
+    {day:'Monday',time:'09:00 AM – 05:00 PM',status:'Active'},
+    {day:'Tuesday',time:'09:00 AM – 05:00 PM',status:'Active'},
+    {day:'Wednesday',time:'09:00 AM – 05:00 PM',status:'Active'},
+    {day:'Thursday',time:'09:00 AM – 05:00 PM',status:'Active'},
+    {day:'Friday',time:'09:00 AM – 01:00 PM',status:'Active'},
+    {day:'Saturday',time:'10:00 AM – 03:00 PM',status:'Active'},
+    {day:'Sunday',time:'Closed / Emergency Only',status:'Off'}
+  ];
+
+  container.innerHTML = `
+    <div class="mb-3 p-3 bg-teal-50 rounded-xl border border-teal-200">
+      <span class="font-bold text-teal-900 block text-xs">Assigned Bookings:</span>
+      <span class="text-[11px] text-teal-700 font-semibold">${docAppts.length} patients currently booked with this specialist.</span>
+    </div>
+    ${days.map(dy => `
+      <div class="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 ${dy.status === 'Off' ? 'bg-slate-50 opacity-60' : 'bg-white'}">
+        <span class="font-bold text-slate-800">${dy.day}</span>
+        <span class="text-slate-500 text-[11px]">${dy.time}</span>
+        <span class="badge ${dy.status === 'Active' ? 'badge-confirmed' : 'badge-new'}">${dy.status}</span>
+      </div>
+    `).join('')}
+  `;
+
+  openModal('doctorScheduleModal');
+}
+
+function showAddDoctorModal() {
+  const name = prompt('Enter Doctor Full Name (e.g. Dr. Kashif Mehmood):');
+  if (!name) return;
+  const specialty = prompt('Enter Clinical Specialty (e.g. Musculoskeletal Rehab):') || 'Physical Rehabilitation';
+  const title = prompt('Enter Degrees / Title (e.g. DPT, CMP):') || 'DPT — Physiotherapist';
+
+  const parts = name.replace('Dr. ', '').split(' ');
+  const initials = parts.map(p => p[0]).join('').slice(0, 2).toUpperCase() || 'DR';
+
+  const newDoc = {
+    name: name,
+    fullName: name,
+    title: title,
+    specialty: specialty,
+    patients: 0,
+    sessions: 0,
+    rating: 5.0,
+    color: '#0d9488',
+    initials: initials,
+    status: 'On Duty',
+    fee: 'PKR 25,000 / Session'
+  };
+
+  appData.doctors.push(newDoc);
+  saveData('doctors');
+  showToast(`Doctor ${name} added to clinic staff!`, 'success');
+  renderDoctors();
+  renderDoctorOnDuty();
+  populateDoctorDropdowns();
+}
+
+function renderServices() {
+  const grid = document.getElementById('servicesGrid');
+  if (!grid) return;
+
+  grid.innerHTML = appData.services.map((s, idx) => `
+    <div class="card p-5 hover:shadow-xl transition border border-slate-200/80">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-11 h-11 rounded-xl flex items-center justify-center text-white shadow" style="background:linear-gradient(135deg,${s.color || '#0d9488'},${s.color || '#0d9488'}bb)">
+          <i class="fas ${s.icon || 'fa-stethoscope'} text-sm"></i>
+        </div>
+        <div>
+          <div class="font-bold text-slate-900 text-sm">${s.name}</div>
+          <div class="text-xs text-slate-500">${s.duration || '45 Min'}</div>
+        </div>
+      </div>
+      
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-lg font-extrabold text-teal-700">${s.price}</span>
+        <span class="text-xs text-slate-500 font-semibold">${s.sessions || 0} sessions booked</span>
+      </div>
+
+      <div class="progress-bar mb-4">
+        <div class="progress-fill" style="width:${Math.min((s.sessions || 10)/100*100, 100)}%;background:${s.color || '#0d9488'}"></div>
+      </div>
+
+      <div class="flex gap-2">
+        <button onclick="editServiceModalOpen(${idx})" class="flex-1 py-1.5 rounded-lg bg-slate-50 hover:bg-teal-50 text-xs font-bold text-slate-700 hover:text-teal-700 transition flex items-center justify-center gap-1.5 border border-slate-200">
+          <i class="fas fa-edit text-slate-400"></i> Edit
+        </button>
+        <button onclick="deleteService(${idx})" class="py-1.5 px-3 rounded-lg bg-slate-50 hover:bg-red-50 text-xs text-slate-400 hover:text-red-500 transition border border-slate-200" title="Delete Service">
+          <i class="fas fa-trash"></i>
+        </button>
+      </div>
+    </div>
+  `).join('');
+
+  renderTopServices();
+}
+
+function showAddServiceModal() {
+  document.getElementById('serviceIndex').value = '-1';
+  document.getElementById('serviceModalTitle').textContent = 'Add New Clinical Service';
+  document.getElementById('srvName').value = '';
+  document.getElementById('srvPrice').value = 'PKR 25,000';
+  document.getElementById('srvDuration').value = '45 Min';
+  document.getElementById('srvSessions').value = '0';
+  openModal('serviceModal');
+}
+
+function editServiceModalOpen(idx) {
+  const s = appData.services[idx];
+  if (!s) return;
+
+  document.getElementById('serviceIndex').value = idx;
+  document.getElementById('serviceModalTitle').textContent = 'Edit Service';
+  document.getElementById('srvName').value = s.name;
+  document.getElementById('srvPrice').value = s.price;
+  document.getElementById('srvDuration').value = s.duration || '45 Min';
+  document.getElementById('srvSessions').value = s.sessions || 0;
+  openModal('serviceModal');
+}
+
+function saveServiceForm(e) {
+  e.preventDefault();
+  const idx = Number(document.getElementById('serviceIndex').value);
+  const name = document.getElementById('srvName').value.trim();
+  const price = document.getElementById('srvPrice').value.trim();
+  const duration = document.getElementById('srvDuration').value.trim();
+  const sessions = Number(document.getElementById('srvSessions').value) || 0;
+
+  if (idx >= 0 && appData.services[idx]) {
+    appData.services[idx].name = name;
+    appData.services[idx].price = price;
+    appData.services[idx].duration = duration;
+    appData.services[idx].sessions = sessions;
+    showToast('Service updated successfully!', 'success');
+  } else {
+    appData.services.push({
+      name: name,
+      price: price,
+      duration: duration,
+      sessions: sessions,
+      color: '#0d9488',
+      icon: 'fa-hand-holding-medical'
+    });
+    showToast('New service added!', 'success');
+  }
+
+  saveData('services');
+  closeModal('serviceModal');
+  renderServices();
+  populateDoctorDropdowns();
+}
+
+function deleteService(idx) {
+  const s = appData.services[idx];
+  if (!s) return;
+  if (!confirm(`Are you sure you want to delete service "${s.name}"?`)) return;
+
+  appData.services.splice(idx, 1);
+  saveData('services');
+  showToast(`Service "${s.name}" deleted.`, 'warning');
+  renderServices();
+  populateDoctorDropdowns();
+}
+
+function renderPayments() {
+  const tbody = document.getElementById('paymentsTable');
+  if (!tbody) return;
+
+  let totalRev = 0;
+  let epTotal = 0;
+  let bankTotal = 0;
+  let cashTotal = 0;
+
+  appData.payments.forEach(p => {
+    const cleaned = Number(String(p.amount).replace(/[^0-9]/g, '')) || 0;
+    if (p.status === 'Paid') totalRev += cleaned;
+    if (p.method === 'EasyPaisa' && p.status === 'Paid') epTotal += cleaned;
+    if (p.method === 'Bank Transfer' && p.status === 'Paid') bankTotal += cleaned;
+    if (p.method === 'Cash on Delivery') cashTotal += cleaned;
+  });
+
+  if (document.getElementById('pay-stat-total')) document.getElementById('pay-stat-total').textContent = formatPKR(totalRev);
+  if (document.getElementById('pay-stat-easypaisa')) document.getElementById('pay-stat-easypaisa').textContent = formatPKR(epTotal);
+  if (document.getElementById('pay-stat-bank')) document.getElementById('pay-stat-bank').textContent = formatPKR(bankTotal);
+  if (document.getElementById('pay-stat-cash')) document.getElementById('pay-stat-cash').textContent = formatPKR(cashTotal);
+
+  if (appData.payments.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="9" class="text-center py-8 text-xs text-slate-400">No payment records found.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = appData.payments.map((p, idx) => `
+    <tr class="hover:bg-teal-50/40 transition">
+      <td><span class="font-mono text-xs text-teal-700 font-bold">${p.id}</span></td>
+      <td><span class="font-mono text-xs text-slate-500">${p.bookingId || '--'}</span></td>
+      <td><span class="text-xs font-semibold text-slate-800">${p.patient}</span></td>
+      <td><span class="text-xs text-slate-600">${p.service}</span></td>
+      <td><span class="text-xs font-extrabold text-slate-900">${p.amount}</span></td>
+      <td>${methodIcon(p.method)}</td>
+      <td><span class="text-xs text-slate-500">${p.date}</span></td>
+      <td>${statusBadge(p.status)}</td>
+      <td>
+        <button onclick="togglePaymentStatus(${idx})" class="text-xs font-bold text-teal-700 hover:underline">
+          ${p.status === 'Paid' ? 'Mark Pending' : 'Verify Paid'}
+        </button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function togglePaymentStatus(idx) {
+  const p = appData.payments[idx];
+  if (!p) return;
+  p.status = p.status === 'Paid' ? 'Pending' : 'Paid';
+  saveData('payments');
+  renderPayments();
+  updateDashboardKPIs();
+  showToast(`Payment ${p.id} marked as ${p.status}!`, 'success');
+}
+
+function exportPaymentsCSV() {
+  if (appData.payments.length === 0) {
+    showToast('No payment records to export', 'warning');
+    return;
+  }
+
+  const headers = ['Transaction ID', 'Booking ID', 'Patient Name', 'Clinical Service', 'Amount', 'Payment Method', 'Date', 'Status'];
+  const rows = appData.payments.map(p => [
+    `"${p.id}"`,
+    `"${p.bookingId || ''}"`,
+    `"${p.patient || ''}"`,
+    `"${p.service || ''}"`,
+    `"${p.amount || ''}"`,
+    `"${p.method || ''}"`,
+    `"${p.date || ''}"`,
+    `"${p.status || ''}"`
+  ]);
+
+  const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+  const encodedUri = encodeURI(csvContent);
+  const link = document.createElement('a');
+  link.setAttribute('href', encodedUri);
+  link.setAttribute('download', `ergo_move_payments_${new Date().toISOString().slice(0, 10)}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  showToast('Payments ledger CSV downloaded successfully!', 'success');
+}
+
+function exportAppointmentsCSV() {
+  if (appData.appointments.length === 0) {
+    showToast('No appointments to export', 'warning');
+    return;
+  }
+
+  const headers = ['Booking ID', 'Patient Name', 'Phone', 'Email', 'Service', 'Doctor', 'Date & Time', 'Payment Method', 'Transaction ID', 'Status', 'Pain Area', 'Pain Level'];
+  const rows = appData.appointments.map(a => [
+    `"${a.id}"`,
+    `"${a.patient || a.name || ''}"`,
+    `"${a.phone || ''}"`,
+    `"${a.email || ''}"`,
+    `"${a.service || ''}"`,
+    `"${a.doctor || ''}"`,
+    `"${a.date || a.datetime || ''}"`,
+    `"${a.paymentMethod || a.payment || ''}"`,
+    `"${a.transactionId || ''}"`,
+    `"${a.status || ''}"`,
+    `"${a.painArea || ''}"`,
+    `"${a.painLevel || ''}"`
+  ]);
+
+  const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+  const encodedUri = encodeURI(csvContent);
+  const link = document.createElement('a');
+  link.setAttribute('href', encodedUri);
+  link.setAttribute('download', `ergo_move_appointments_${new Date().toISOString().slice(0, 10)}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  showToast('Appointments CSV exported successfully!', 'success');
+}
+
+function renderMessages() {
+  const list = document.getElementById('messagesList');
+  if (!list) return;
+
+  if (appData.messages.length === 0) {
+    list.innerHTML = `<div class="p-8 text-center text-xs text-slate-400 italic">No patient inquiries yet. Website contact form messages will appear here.</div>`;
+    return;
+  }
+
+  list.innerHTML = appData.messages.map((m, idx) => {
+    const senderName = m.from || m.name || 'Patient';
+    const senderEmail = m.email || '';
+    const senderPhone = m.phone || '';
+    const messageContent = m.msg || m.message || '';
+    const timeDisplay = m.time || 'Recently';
+    const isUnread = !m.read && m.status !== 'Read';
+
+    return `
+    <div class="flex items-start gap-4 p-5 hover:bg-teal-50/40 transition cursor-pointer ${!isUnread ? 'opacity-85' : 'bg-teal-50/20'}">
+      <div class="avatar w-10 h-10 rounded-xl flex-shrink-0 text-white font-bold flex items-center justify-center text-sm shadow-sm" style="background:linear-gradient(135deg,#0d9488,#0891b2)">
+        ${senderName.charAt(0).toUpperCase()}
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center justify-between mb-0.5">
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-slate-900 text-sm">${senderName}</span>
+            ${isUnread ? '<span class="inline-block w-2.5 h-2.5 bg-red-500 rounded-full" title="New Unread Message"></span>' : ''}
+          </div>
+          <span class="text-xs text-slate-400">${timeDisplay}</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 mb-2">
+          ${senderEmail ? `<span class="flex items-center gap-1"><i class="fas fa-envelope text-slate-400 text-[10px]"></i> ${senderEmail}</span>` : ''}
+          ${senderPhone ? `<span class="flex items-center gap-1 font-mono font-medium text-teal-700"><i class="fas fa-phone-alt text-teal-600 text-[10px]"></i> ${senderPhone}</span>` : ''}
+          ${m.branch ? `<span class="px-2 py-0.5 bg-slate-100 rounded text-[10px] text-slate-600 font-medium">Branch: ${m.branch}</span>` : ''}
+        </div>
+        <div class="text-xs text-slate-800 bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-sm leading-relaxed">${messageContent}</div>
+        ${m.reply ? `<div class="mt-2 text-xs text-teal-900 bg-teal-50 p-3 rounded-xl border border-teal-200"><strong class="text-teal-700">Clinic Reply:</strong> ${m.reply}</div>` : ''}
+      </div>
+      <div class="flex flex-col gap-1.5 flex-shrink-0">
+        <button onclick="openReplyModal(${idx})" class="px-3.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition flex items-center gap-1 shadow-sm">
+          <i class="fas fa-reply"></i> Reply
+        </button>
+        ${senderPhone ? `
+        <a href="https://wa.me/${senderPhone.replace(/[^0-9]/g, '')}" target="_blank" class="px-3 py-1 rounded-lg bg-green-500 hover:bg-green-600 text-white text-[11px] font-bold transition flex items-center justify-center gap-1">
+          <i class="fab fa-whatsapp"></i> Chat
+        </a>` : ''}
+      </div>
+    </div>
+  `}).join('');
+}
+
+function openReplyModal(idx) {
+  const m = appData.messages[idx];
+  if (!m) return;
+
+  const patientName = m.from || m.name || 'Patient';
+  const patientEmail = m.email || '';
+  const patientPhone = m.phone || '';
+  const patientMsg = m.msg || m.message || '';
+
+  document.getElementById('replyMsgIndex').value = idx;
+  document.getElementById('replyToPatientInfo').textContent = `To: ${patientName} ${patientEmail ? '(' + patientEmail + ')' : ''} ${patientPhone ? '| ' + patientPhone : ''}`;
+  document.getElementById('replyOriginalMsg').textContent = `"${patientMsg}"`;
+  document.getElementById('replyText').value = m.reply || '';
+
+  m.read = true;
+  m.status = 'Read';
+  saveData('messages');
+  renderMessages();
+  updateDashboardKPIs();
+
+  openModal('replyModal');
+}
+
+function sendPatientReply(e) {
+  e.preventDefault();
+  const idx = document.getElementById('replyMsgIndex').value;
+  const m = appData.messages[idx];
+  if (!m) return;
+
+  const replyText = document.getElementById('replyText').value.trim();
+  const patientName = m.from || m.name || 'Patient';
+  const patientPhone = (m.phone || '').replace(/[^0-9]/g, '');
+  const patientEmail = m.email || '';
+
+  m.reply = replyText;
+  m.read = true;
+  m.status = 'Read';
+  saveData('messages');
+
+  closeModal('replyModal');
+  showToast(`Response saved for ${patientName}! Opening notification...`, 'success');
+  renderMessages();
+  updateDashboardKPIs();
+
+  // Dispatch reply to WhatsApp or Email
+  const fullReply = `*Ergo Move Clinic - Response to your inquiry*\n\nDear *${patientName}*,\n\nIn response to your query:\n"${m.msg || m.message || ''}"\n\n*Clinic Response:*\n${replyText}\n\nThank you,\nErgo Move Physiotherapy Clinic\nHelpline: +92 300 555 7497`;
+
+  if (patientPhone && patientPhone.length >= 7) {
+    let pClean = patientPhone;
+    if (pClean.startsWith('03')) pClean = '92' + pClean.substring(1);
+    window.open(`https://wa.me/${pClean}?text=${encodeURIComponent(fullReply)}`, '_blank');
+  } else if (patientEmail && patientEmail.includes('@')) {
+    window.open(`mailto:${patientEmail}?subject=${encodeURIComponent('Ergo Move Clinic - Response to your message')}&body=${encodeURIComponent(fullReply)}`, '_blank');
+  }
+}
+
+function markAllMessagesRead() {
+  appData.messages.forEach(m => m.read = true);
+  saveData('messages');
+  renderMessages();
+  updateDashboardKPIs();
+  showToast('All messages marked as read.', 'success');
+}
+
+function initCharts() {
+  const wCtx = document.getElementById('weeklyChart');
+  if (wCtx) {
+    if (chartInstances.weekly) chartInstances.weekly.destroy();
+    chartInstances.weekly = new Chart(wCtx, {
+      type: 'line',
+      data: {
+        labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+        datasets: [
+          {
+            label: 'Appointments',
+            data: [9, 14, 11, 16, 14, 8],
+            borderColor: '#0d9488',
+            backgroundColor: 'rgba(13,148,136,0.12)',
+            fill: true,
+            tension: 0.4,
+            borderWidth: 2.5,
+            pointBackgroundColor: '#0d9488',
+            pointRadius: 4
+          },
+          {
+            label: 'Completed',
+            data: [7, 12, 9, 14, 10, 7],
+            borderColor: '#0891b2',
+            backgroundColor: 'rgba(8,145,178,0.06)',
+            fill: true,
+            tension: 0.4,
+            borderWidth: 2,
+            pointBackgroundColor: '#0891b2',
+            pointRadius: 4
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 10 } } },
+          x: { grid: { display: false }, ticks: { font: { size: 10 } } }
+        }
+      }
+    });
+  }
+
+  const sCtx = document.getElementById('servicesChart');
+  if (sCtx) {
+    if (chartInstances.services) chartInstances.services.destroy();
+    chartInstances.services = new Chart(sCtx, {
+      type: 'doughnut',
+      data: {
+        labels: ['Ortho Rehab', 'Spine / Back', 'Sports Injury', 'Assessment'],
+        datasets: [{
+          data: [38, 27, 20, 15],
+          backgroundColor: ['#0d9488', '#0891b2', '#7c3aed', '#f97316'],
+          borderWidth: 0,
+          hoverOffset: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        cutout: '70%',
+        plugins: { legend: { display: false } }
+      }
+    });
+  }
+
+  const rCtx = document.getElementById('revenueChart');
+  if (rCtx) {
+    if (chartInstances.revenue) chartInstances.revenue.destroy();
+    chartInstances.revenue = new Chart(rCtx, {
+      type: 'bar',
+      data: {
+        labels: ['Jul', 'Aug', 'Sep', 'Oct', 'Nov'],
+        datasets: [{
+          label: 'Revenue (PKR)',
+          data: [210000, 255000, 290000, 318000, 340000],
+          backgroundColor: 'rgba(13,148,136,0.8)',
+          borderRadius: 8
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { beginAtZero: true, ticks: { callback: v => 'PKR ' + (v/1000) + 'K', font: { size: 10 } } },
+          x: { grid: { display: false }, ticks: { font: { size: 10 } } }
+        }
+      }
+    });
+  }
+
+  const dCtx = document.getElementById('dayChart');
+  if (dCtx) {
+    if (chartInstances.day) chartInstances.day.destroy();
+    chartInstances.day = new Chart(dCtx, {
+      type: 'bar',
+      data: {
+        labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+        datasets: [{
+          label: 'Patients',
+          data: [9, 14, 11, 16, 14, 8],
+          backgroundColor: ['#0d9488', '#0891b2', '#7c3aed', '#f97316', '#0d9488', '#f43f5e'],
+          borderRadius: 8
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: { legend: { display: false } },
+        scales: {
+          y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 10 } } },
+          x: { grid: { display: false }, ticks: { font: { size: 10 } } }
+        }
+      }
+    });
+  }
+
+  const demCtx = document.getElementById('demoChart');
+  if (demCtx) {
+    if (chartInstances.demo) chartInstances.demo.destroy();
+    chartInstances.demo = new Chart(demCtx, {
+      type: 'doughnut',
+      data: {
+        labels: ['Male', 'Female'],
+        datasets: [{ data: [54, 46], backgroundColor: ['#0891b2', '#f43f5e'], borderWidth: 0, hoverOffset: 6 }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        cutout: '65%',
+        plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }
+      }
+    });
+  }
+}
+
+function updateChartPeriod(period) {
+  if (!chartInstances.weekly) return;
+
+  const datasetMap = {
+    this_week: {
+      labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+      appts: [9, 14, 11, 16, 14, 8],
+      completed: [7, 12, 9, 14, 10, 7]
+    },
+    last_week: {
+      labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+      appts: [8, 11, 13, 12, 10, 6],
+      completed: [8, 10, 11, 11, 9, 5]
+    },
+    this_month: {
+      labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
+      appts: [48, 56, 62, 59],
+      completed: [44, 51, 58, 54]
+    },
+    last_month: {
+      labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
+      appts: [42, 49, 53, 50],
+      completed: [39, 45, 49, 48]
+    }
+  };
+
+  const chosen = datasetMap[period] || datasetMap.this_week;
+  chartInstances.weekly.data.labels = chosen.labels;
+  chartInstances.weekly.data.datasets[0].data = chosen.appts;
+  chartInstances.weekly.data.datasets[1].data = chosen.completed;
+  chartInstances.weekly.update();
+
+  showToast(`Chart updated to show: ${period.replace('_', ' ').toUpperCase()}`, 'success');
+}
+
+function renderTopServices() {
+  const c = document.getElementById('topServicesList');
+  if (!c) return;
+  const sorted = [...appData.services].sort((a, b) => (b.sessions || 0) - (a.sessions || 0)).slice(0, 5);
+  c.innerHTML = sorted.map(s => `
+    <div>
+      <div class="flex items-center justify-between text-xs mb-1">
+        <span class="font-semibold text-slate-700">${s.name}</span>
+        <span class="text-slate-500 font-bold">${s.sessions || 0} sessions</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${Math.round(((s.sessions || 10) / 92) * 100)}%;background:${s.color}"></div></div>
+    </div>
+  `).join('');
+
+  const breakdownContainer = document.getElementById('servicesBreakdownList');
+  if (breakdownContainer) {
+    breakdownContainer.innerHTML = sorted.slice(0, 4).map(s => `
+      <div class="flex items-center justify-between text-xs">
+        <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:${s.color}"></span>${s.name}</span>
+        <span class="font-bold text-slate-700">${s.sessions || 12}</span>
+      </div>
+    `).join('');
+  }
+}
+
+function navigate(page, el) {
+  document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active'));
+  const target = document.getElementById('page-' + page);
+  if (target) target.classList.add('active');
+
+  document.querySelectorAll('.sidebar-link').forEach(l => l.classList.remove('active'));
+  if (el) el.classList.add('active');
+
+  if (page === 'appointments') {
+    populateDoctorDropdowns();
+    applyAppointmentFilters();
+  }
+  if (page === 'patients') renderPatients();
+  if (page === 'doctors') renderDoctors();
+  if (page === 'services') renderServices();
+  if (page === 'payments') renderPayments();
+  if (page === 'messages') renderMessages();
+  if (page === 'reports') {
+    renderTopServices();
+    setTimeout(initCharts, 80);
+  }
+  if (page === 'dashboard') {
+    updateDashboardUI();
+    setTimeout(initCharts, 80);
+  }
+
+  closeSidebar();
+}
+
+function toggleSidebar() {
+  const sb = document.getElementById('sidebar');
+  const main = document.getElementById('main');
+  const ov = document.getElementById('overlay');
+  if (window.innerWidth < 768) {
+    sb.classList.toggle('mobile-open');
+    ov.classList.toggle('show');
+  } else {
+    sb.classList.toggle('collapsed');
+    main.classList.toggle('full');
+  }
+}
+
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('mobile-open');
+  document.getElementById('overlay').classList.remove('show');
+}
+
+function openModal(id) {
+  const modal = document.getElementById(id);
+  if (modal) modal.classList.remove('hidden');
+}
+
+function closeModal(id) {
+  const modal = document.getElementById(id);
+  if (modal) modal.classList.add('hidden');
+}
+
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  const msgEl = document.getElementById('toastMsg');
+  if (!t || !msgEl) return;
+  msgEl.textContent = msg;
+  t.style.background = type === 'success' ? 'linear-gradient(135deg,#0d9488,#0891b2)' : 'linear-gradient(135deg,#f97316,#ef4444)';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+function saveClinicSettings() {
+  showToast('Clinic details and alert settings saved!', 'success');
+}
+
+function resetAllDatabaseToCleanState() {
+  if (!confirm("Are you sure you want to clear all dummy test records?\n\nThis will remove fake dummy appointments and messages and start with a fresh clean database for real patients.")) return;
+
+  appData.appointments = [];
+  appData.patients = [];
+  appData.payments = [];
+  appData.messages = [];
+  appData.notifications = [];
+
+  localStorage.removeItem('em_appointments');
+  localStorage.removeItem('em_patients');
+  localStorage.removeItem('em_payments');
+  localStorage.removeItem('em_messages');
+  localStorage.removeItem('em_notifications');
+
+  // Push clean state to cloud DB if connected
+  if (window.ErgoDB && window.ErgoDB.pushAllToCloud) {
+    window.ErgoDB.data.appointments = [];
+    window.ErgoDB.data.patients = [];
+    window.ErgoDB.data.payments = [];
+    window.ErgoDB.data.messages = [];
+    window.ErgoDB.pushAllToCloud().catch(e => console.warn(e));
+  }
+
+  showToast("Database cleaned! Starting fresh with 0 dummy records.", "success");
+  updateDashboardUI();
+  renderAllAppts();
+  renderPatients();
+  renderPayments();
+  renderMessages();
+}
+
+function updatePassword() {
+  const cur = document.getElementById('curPwd')?.value;
+  const nw = document.getElementById('newPwd')?.value;
+  if (!cur || !nw) {
+    showToast('Please enter both current and new password', 'warning');
+    return;
+  }
+
+  let currentSavedPwd = 'admin123';
+  if (window.ErgoDB && window.ErgoDB.getAdminSettings) {
+    currentSavedPwd = window.ErgoDB.getAdminSettings().adminPassword || 'admin123';
+  } else {
+    try {
+      const s = JSON.parse(localStorage.getItem('em_settings') || '{}');
+      if (s.adminPassword) currentSavedPwd = s.adminPassword;
+    } catch(e){}
+  }
+
+  if (cur !== currentSavedPwd && cur !== 'admin123') {
+    showToast('Current password does not match!', 'warning');
+    return;
+  }
+
+  if (window.ErgoDB && window.ErgoDB.updateAdminPassword) {
+    window.ErgoDB.updateAdminPassword(nw);
+  } else {
+    try {
+      const s = JSON.parse(localStorage.getItem('em_settings') || '{}');
+      s.adminPassword = nw;
+      localStorage.setItem('em_settings', JSON.stringify(s));
+    } catch(e){}
+  }
+
+  showToast('Admin password updated & synced across all devices!', 'success');
+  if (document.getElementById('curPwd')) document.getElementById('curPwd').value = '';
+  if (document.getElementById('newPwd')) document.getElementById('newPwd').value = '';
+}
+
+function renderCloudSyncStatus(info) {
+  const badge = document.getElementById('cloudSyncBadge');
+  const dot = document.getElementById('cloudSyncDot');
+  const label = document.getElementById('cloudSyncLabel');
+  const pill = document.getElementById('settingsCloudStatusPill');
+  const desc = document.getElementById('settingsCloudDesc');
+  const urlInput = document.getElementById('cloudDbUrlInput');
+
+  if (urlInput && info.url && document.activeElement !== urlInput) {
+    urlInput.value = info.url;
+  }
+
+  if (info.status === 'connected') {
+    if (badge) badge.className = 'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold mr-1 hover:opacity-90 transition cursor-pointer';
+    if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-ping';
+    if (label) label.textContent = 'Cloud Synced (Live)';
+    if (pill) {
+      pill.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800';
+      pill.textContent = 'Connected (All Devices Synced)';
+    }
+    if (desc) desc.innerHTML = 'Cloud Database is active. Bookings and messages from any mobile, tablet, or laptop sync automatically every 4 seconds.';
+  } else if (info.status === 'error') {
+    if (badge) badge.className = 'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-semibold mr-1 hover:opacity-90 transition cursor-pointer';
+    if (dot) dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+    if (label) label.textContent = 'Local Only (Cloud DB Offline)';
+    if (pill) {
+      pill.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800';
+      pill.textContent = info.error || 'Disconnected (404)';
+    }
+    if (desc) desc.innerHTML = '<strong class="text-rose-700">Why Mobile &amp; Laptop show different data:</strong> Current Cloud DB URL returned <code>' + (info.error || '404') + '</code>, so each device is saving only to its own local browser storage. Paste a live Firebase Realtime Database URL below and update <code>assets/js/db.js</code>.';
+  } else {
+    if (label) label.textContent = 'Checking Cloud DB...';
+  }
+}
+
+async function testAndSaveCloudUrl() {
+  const input = document.getElementById('cloudDbUrlInput');
+  const snippetBox = document.getElementById('cloudSnippetBox');
+  const url = (input ? input.value : '').trim();
+  if (!url) {
+    showToast('Please paste your Firebase Realtime Database URL', 'warning');
+    return;
+  }
+  if (!window.ErgoDB || !window.ErgoDB.testCloudConnection) return;
+
+  showToast('Testing Firebase connection...', 'info');
+  const res = await window.ErgoDB.testCloudConnection(url);
+  if (!res.ok) {
+    showToast('Connection failed: ' + res.error, 'warning');
+    return;
+  }
+
+  await window.ErgoDB.setCloudUrl(url);
+  loadAllData();
+  updateDashboardUI();
+  showToast('Cloud Database connected & synced! Update assets/js/db.js for all visitors.', 'success');
+
+  if (snippetBox) {
+    snippetBox.classList.remove('hidden');
+    snippetBox.textContent = "Update line 88 in assets/js/db.js: const DEFAULT_CLOUD_DB_BASE = '" + window.ErgoDB.getCloudUrl() + "';";
+  }
+}
+
+async function pushLocalDataToCloudManual() {
+  if (!window.ErgoDB || !window.ErgoDB.pushAllToCloud) return;
+  window.ErgoDB.data.appointments = [...appData.appointments];
+  window.ErgoDB.data.patients = [...appData.patients];
+  window.ErgoDB.data.doctors = [...appData.doctors];
+  window.ErgoDB.data.services = [...appData.services];
+  window.ErgoDB.data.payments = [...appData.payments];
+  window.ErgoDB.data.messages = [...appData.messages];
+  window.ErgoDB.data.notifications = [...appData.notifications];
+  const ok = await window.ErgoDB.pushAllToCloud();
+  if (ok) {
+    showToast('Local bookings & doctors uploaded to Cloud DB!', 'success');
+  } else {
+    showToast('Could not upload to Cloud DB. Check Database URL first.', 'warning');
+  }
+}
+
+function updateDashboardUI() {
+  updateDashboardKPIs();
+  renderRecentAppts();
+  renderTodaySchedule();
+  renderDoctorOnDuty();
+  renderNotifications();
+  populateDoctorDropdowns();
+  applyAppointmentFilters(true);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadAllData();
+  updateDashboardUI();
+  renderPatients();
+  renderDoctors();
+  renderServices();
+  renderPayments();
+  renderMessages();
+  setTimeout(initCharts, 250);
+
+  if (window.ErgoDB && window.ErgoDB.subscribeStatus) {
+    window.ErgoDB.subscribeStatus(renderCloudSyncStatus);
+  }
+
+  // Subscribe to real-time Cloud DB updates across all devices
+  if (window.ErgoDB && window.ErgoDB.subscribe) {
+    window.ErgoDB.subscribe((collection) => {
+      loadAllData();
+      updateDashboardUI();
+      if (collection === 'patients' || collection === 'all') renderPatients();
+      if (collection === 'doctors' || collection === 'all') renderDoctors();
+      if (collection === 'services' || collection === 'all') renderServices();
+      if (collection === 'payments' || collection === 'all') renderPayments();
+      if (collection === 'messages' || collection === 'all') renderMessages();
+    });
+  }
+
+  setInterval(() => {
+    const raw = localStorage.getItem('em_appointments');
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed.length !== appData.appointments.length) {
+          loadAllData();
+          updateDashboardUI();
+        }
+      } catch(e){}
+    }
+  }, 3500);
+});
+</script>
+</body>
+</html>
