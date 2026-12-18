@@ -226,9 +226,6 @@ function initBookingWizard() {
   });
   // =============================================
 
-  // Populate dynamic dates (next 14 days)
-  populateCalendarDates(state);
-
   // Dynamic Services Rendering & Binding (Connected to Dashboard / Cloud DB)
   const SERVICE_META_LOOKUP = [
     {
@@ -497,8 +494,15 @@ function initBookingWizard() {
 
     grid.innerHTML = docList.map((doc, idx) => {
       const isSelected = idx === selectedIdx;
+      const isOnLeave = ['leave', 'on leave'].includes(String(doc.status || 'On Duty').toLowerCase());
+      const sched = (window.ErgoDB && window.ErgoDB.getDoctorSchedule) ? window.ErgoDB.getDoctorSchedule(doc) : (doc.schedule || null);
+      const offDays = sched ? ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].filter(d => sched[d] && sched[d].active === false) : ['Sun'];
+      const schedNote = isOnLeave
+        ? '<span class="text-rose-600 font-bold">Currently On Leave</span>'
+        : (offDays.length > 0 ? `Off: <span class="text-rose-600 font-bold">${offDays.join(', ')}</span>` : '<span class="text-emerald-700 font-bold">Open All Week</span>');
+
       return `
-        <div class="doctor-select-card p-5 rounded-2xl border ${isSelected ? 'border-2 border-teal-600 bg-teal-50/40 ring-2 ring-teal-500/20' : 'border-slate-200 bg-white hover:border-teal-500'} cursor-pointer transition flex items-start gap-4"
+        <div class="doctor-select-card p-5 rounded-2xl border ${isSelected ? 'border-2 border-teal-600 bg-teal-50/40 ring-2 ring-teal-500/20' : 'border-slate-200 bg-white hover:border-teal-500'} ${isOnLeave ? 'opacity-75' : ''} cursor-pointer transition flex items-start gap-4"
              data-doctor-id="${escapeAttr(doc.id || ('doc-' + idx))}"
              data-doctor-name="${escapeAttr(doc.name)}"
              data-doctor-title="${escapeAttr(doc.title || doc.specialty || 'Physical Therapist')}"
@@ -507,13 +511,19 @@ function initBookingWizard() {
             ${escapeAttr(doc.initials || doc.name.slice(0, 2).toUpperCase())}
           </div>
           <div class="flex-1">
-            <div class="flex items-center justify-between">
-              <span class="px-2 py-0.5 rounded bg-teal-100 text-teal-800 text-[10px] font-bold">${escapeAttr(doc.specialty || 'Physiotherapy')}</span>
-              <span class="radio-dot ${isSelected ? '' : 'hidden'} w-4 h-4 rounded-full bg-teal-600 text-white text-[9px] font-bold flex items-center justify-center">✓</span>
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded bg-teal-100 text-teal-800 text-[10px] font-bold">${escapeAttr(doc.specialty || 'Physiotherapy')}</span>
+                ${isOnLeave ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">On Leave</span>' : ''}
+              </div>
+              <span class="radio-dot ${isSelected ? '' : 'hidden'} w-4 h-4 rounded-full bg-teal-600 text-white text-[9px] font-bold flex items-center justify-center flex-shrink-0">✓</span>
             </div>
             <h4 class="text-base font-bold text-slate-900 font-heading mt-1">${escapeAttr(doc.name)}</h4>
             <p class="text-xs text-slate-500">${escapeAttr(doc.desc || (doc.title || ''))}</p>
-            <p class="text-[11px] text-teal-700 font-semibold mt-2">Available: ${escapeAttr(doc.location || 'Central Clinic')}</p>
+            <p class="text-[11px] text-teal-700 font-semibold mt-2 flex flex-wrap items-center justify-between gap-2">
+              <span>Available: ${escapeAttr(doc.location || 'Central Clinic')}</span>
+              <span class="text-slate-500 font-medium">${schedNote}</span>
+            </p>
           </div>
         </div>
       `;
@@ -543,14 +553,14 @@ function initBookingWizard() {
           fee: card.dataset.doctorFee
         };
         updateSummarySidebar(state);
-        if (state.date) {
-          activateTimeSlots(state);
-        }
+        populateCalendarDates(state);
+        activateTimeSlots(state);
       });
     });
   }
 
   renderDoctorCards();
+  populateCalendarDates(state);
 
   // Listen for real-time DB changes to update services, doctors, and slot availability without reload
   if (window.ErgoDB && window.ErgoDB.subscribe) {
@@ -560,6 +570,8 @@ function initBookingWizard() {
       }
       if (collection === 'doctors' || collection === 'all') {
         renderDoctorCards();
+        populateCalendarDates(state);
+        activateTimeSlots(state);
       }
       if ((collection === 'appointments' || collection === 'all') && state.date) {
         activateTimeSlots(state);
@@ -753,6 +765,15 @@ function initBookingWizard() {
         window.showToast('Date & Time Required', 'Please select both an appointment date and an available time slot.', 'warning');
         return false;
       }
+      if (window.ErgoDB && typeof window.ErgoDB.isDoctorAvailableAt === 'function' &&
+          !window.ErgoDB.isDoctorAvailableAt(st.doctor?.name, st.date, st.time, st.isoDate)) {
+        st.time = null;
+        const selTimeDisplay = document.getElementById('selected-time-display');
+        if (selTimeDisplay) selTimeDisplay.textContent = 'None selected';
+        activateTimeSlots(st);
+        window.showToast('Doctor Unavailable', 'This specialist is not available on this day or time. Please pick another slot or doctor.', 'warning');
+        return false;
+      }
       if (window.ErgoDB && typeof window.ErgoDB.isSlotBooked === 'function' &&
           window.ErgoDB.isSlotBooked(st.date, st.time, st.doctor?.name, st.isoDate)) {
         st.time = null;
@@ -920,6 +941,19 @@ async function completePaidBooking(state, goToStep, populateConfirmationScreen) 
         new Promise(resolve => setTimeout(resolve, 2500))
       ]);
     } catch (e) {}
+  }
+
+  if (window.ErgoDB && typeof window.ErgoDB.isDoctorAvailableAt === 'function' &&
+      !window.ErgoDB.isDoctorAvailableAt(state.doctor?.name, state.date, state.time, state.isoDate)) {
+    restoreSubmitBtn();
+    state.time = null;
+    const selTimeDisplay = document.getElementById('selected-time-display');
+    if (selTimeDisplay) selTimeDisplay.textContent = 'None selected';
+    populateCalendarDates(state);
+    activateTimeSlots(state);
+    window.showToast('Doctor Unavailable', 'This specialist is not available on the selected day/time. Please choose another slot.', 'warning');
+    goToStep(3);
+    return false;
   }
 
   if (window.ErgoDB && typeof window.ErgoDB.isSlotBooked === 'function' &&
@@ -1110,35 +1144,45 @@ function populateCalendarDates(state) {
 
   const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  
+  const doctorName = state.doctor ? state.doctor.name : '';
+
   const today = new Date();
   container.innerHTML = '';
+
+  let firstAvailableBtn = null;
+  let preservedSelectionBtn = null;
 
   for (let i = 0; i < 14; i++) {
     const d = new Date(today);
     d.setDate(today.getDate() + i);
 
-    const isSunday = d.getDay() === 0;
     const dateFormatted = `${daysOfWeek[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()}`;
     const isoDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const dayName = i === 0 ? 'Today' : (i === 1 ? 'Tomorrow' : daysOfWeek[d.getDay()]);
+
+    const dayCheck = (window.ErgoDB && typeof window.ErgoDB.isDoctorWorkingOnDay === 'function')
+      ? window.ErgoDB.isDoctorWorkingOnDay(doctorName, dateFormatted, isoDate)
+      : { available: d.getDay() !== 0, reason: d.getDay() === 0 ? 'Closed' : 'Available' };
+
+    const isUnavailable = !dayCheck.available;
 
     const dateBtn = document.createElement('button');
     dateBtn.type = 'button';
     dateBtn.dataset.isoDate = isoDate;
     dateBtn.dataset.dateFormatted = dateFormatted;
     dateBtn.className = `flex flex-col items-center justify-center p-3 rounded-2xl border text-center transition-all ${
-      isSunday 
-        ? 'opacity-40 bg-slate-50 border-slate-200 cursor-not-allowed' 
+      isUnavailable
+        ? 'opacity-45 bg-slate-50 border-slate-200 cursor-not-allowed'
         : 'border-slate-200 bg-white hover:border-teal-500 hover:shadow-md cursor-pointer'
     }`;
-    
-    if (isSunday) {
+
+    if (isUnavailable) {
       dateBtn.disabled = true;
+      const reasonColor = dayCheck.reason === 'Off Day' || dayCheck.reason === 'On Leave' ? 'text-rose-500' : 'text-slate-400';
       dateBtn.innerHTML = `
         <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">${dayName}</span>
         <span class="text-base font-extrabold text-slate-400 mt-0.5">${d.getDate()}</span>
-        <span class="text-[9px] font-medium text-slate-400 mt-1">Closed</span>
+        <span class="text-[9px] font-bold ${reasonColor} mt-1">${dayCheck.reason || 'Closed'}</span>
       `;
     } else {
       dateBtn.innerHTML = `
@@ -1151,7 +1195,7 @@ function populateCalendarDates(state) {
         const prevDate = state.date;
         container.querySelectorAll('button').forEach(b => {
           b.classList.remove('border-teal-600', 'bg-teal-50', 'ring-2', 'ring-teal-500');
-          b.classList.add('border-slate-200', 'bg-white');
+          if (!b.disabled) b.classList.add('border-slate-200', 'bg-white');
         });
         dateBtn.classList.remove('border-slate-200', 'bg-white');
         dateBtn.classList.add('border-teal-600', 'bg-teal-50', 'ring-2', 'ring-teal-500');
@@ -1171,36 +1215,86 @@ function populateCalendarDates(state) {
         if (summaryDateTime) {
           summaryDateTime.textContent = state.time ? `${state.date} at ${state.time}` : `${state.date} (Select a time)`;
         }
-        
-        // Populate or activate time slots with double-booking lock check
+
         activateTimeSlots(state);
       });
+
+      if (!firstAvailableBtn) firstAvailableBtn = dateBtn;
+      if (state.date && state.date === dateFormatted) preservedSelectionBtn = dateBtn;
     }
 
     container.appendChild(dateBtn);
+  }
 
-    // Pre-select first weekday
-    if (!state.date && !isSunday) {
-      setTimeout(() => dateBtn.click(), 50);
-    }
+  if (preservedSelectionBtn) {
+    preservedSelectionBtn.classList.remove('border-slate-200', 'bg-white');
+    preservedSelectionBtn.classList.add('border-teal-600', 'bg-teal-50', 'ring-2', 'ring-teal-500');
+    activateTimeSlots(state);
+  } else if (firstAvailableBtn) {
+    firstAvailableBtn.click();
+  } else {
+    state.date = null;
+    state.isoDate = null;
+    state.time = null;
+    const selDateDisplay = document.getElementById('selected-date-display');
+    if (selDateDisplay) selDateDisplay.textContent = 'No available dates for this specialist';
+    const selTimeDisplay = document.getElementById('selected-time-display');
+    if (selTimeDisplay) selTimeDisplay.textContent = 'None selected';
+    activateTimeSlots(state);
   }
 }
 
 function activateTimeSlots(state) {
   const slotButtons = document.querySelectorAll('.time-slot-btn');
   const doctorName = state.doctor ? state.doctor.name : '';
+  const dayCheck = (window.ErgoDB && typeof window.ErgoDB.isDoctorWorkingOnDay === 'function' && state.date)
+    ? window.ErgoDB.isDoctorWorkingOnDay(doctorName, state.date, state.isoDate)
+    : { available: Boolean(state.date), reason: state.date ? 'Available' : 'Unavailable', start: '8:30 AM', end: '7:00 PM' };
+
   const bookedSet = (window.ErgoDB && typeof window.ErgoDB.getBookedSlotsForDate === 'function' && state.date)
     ? window.ErgoDB.getBookedSlotsForDate(state.date, doctorName, state.isoDate)
     : new Set();
 
-  let selectedWasBooked = false;
+  const hintEl = document.getElementById('slot-availability-hint');
+  if (hintEl) {
+    const legendHtml = `
+      <span class="flex items-center gap-3">
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-white border border-slate-300 inline-block"></span> Available</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-slate-200 border border-slate-300 inline-block"></span> Off / Booked</span>
+      </span>
+    `;
+    if (!state.date || !dayCheck.available) {
+      const msg = dayCheck.reason === 'On Leave'
+        ? `<span class="text-rose-600 font-semibold">${doctorName} is currently On Leave. Please select another specialist.</span>`
+        : `<span class="text-rose-600 font-semibold">${doctorName || 'Specialist'} is not available on this day (${dayCheck.reason || 'Off'}).</span>`;
+      hintEl.innerHTML = `${msg}${legendHtml}`;
+    } else {
+      hintEl.innerHTML = `<span>Schedule for <strong>${doctorName || 'Specialist'}</strong> on ${state.date}: <strong class="text-teal-700">${dayCheck.start || '8:30 AM'} – ${dayCheck.end || '7:00 PM'}</strong></span>${legendHtml}`;
+    }
+  }
+
+  let selectedWasInvalid = false;
 
   slotButtons.forEach(btn => {
     const slotTime = btn.dataset.timeSlot || btn.textContent.trim();
     const normSlot = (window.ErgoDB && window.ErgoDB.normalizeTimeSlot)
       ? window.ErgoDB.normalizeTimeSlot(slotTime)
       : slotTime.toUpperCase();
-    const isBooked = bookedSet.has(normSlot);
+
+    const isWorkingSlot = Boolean(state.date && dayCheck.available) && (
+      !(window.ErgoDB && typeof window.ErgoDB.isDoctorAvailableAt === 'function') ||
+      window.ErgoDB.isDoctorAvailableAt(doctorName, state.date, slotTime, state.isoDate)
+    );
+    const isBooked = isWorkingSlot && bookedSet.has(normSlot);
+
+    if (!isWorkingSlot) {
+      btn.disabled = true;
+      btn.onclick = null;
+      btn.className = 'time-slot-btn py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-400 text-xs font-semibold opacity-50 cursor-not-allowed transition';
+      btn.innerHTML = `<span class="line-through">${slotTime}</span> <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider">Off</span>`;
+      if (state.time === slotTime) selectedWasInvalid = true;
+      return;
+    }
 
     if (isBooked) {
       btn.disabled = true;
@@ -1209,7 +1303,7 @@ function activateTimeSlots(state) {
       btn.innerHTML = `<span class="line-through">${slotTime}</span> <span class="block text-[9px] font-bold text-rose-500 uppercase tracking-wider">Booked</span>`;
 
       if (state.time === slotTime) {
-        selectedWasBooked = true;
+        selectedWasInvalid = true;
       }
       return;
     }
@@ -1245,16 +1339,13 @@ function activateTimeSlots(state) {
     };
   });
 
-  if (selectedWasBooked) {
+  if (selectedWasInvalid) {
     state.time = null;
     const selTimeDisplay = document.getElementById('selected-time-display');
     if (selTimeDisplay) selTimeDisplay.textContent = 'None selected';
     const summaryDateTime = document.getElementById('summary-datetime');
     if (summaryDateTime && state.date) {
       summaryDateTime.textContent = `${state.date} (Select a time)`;
-    }
-    if (typeof window.showToast === 'function') {
-      window.showToast('Slot Just Booked', 'That time slot was taken or is unavailable for this specialist. Please pick another.', 'warning');
     }
   }
 }
