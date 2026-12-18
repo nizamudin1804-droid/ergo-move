@@ -879,34 +879,34 @@
   </div>
 </div>
 
-<!-- 3. DOCTOR PROFILE & EDIT MODAL (View Profile Button - USER REQUESTED) -->
+<!-- 3. ADD / EDIT DOCTOR MODAL -->
 <div id="doctorProfileModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop">
   <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg p-6 relative modal-content max-h-[90vh] overflow-y-auto">
     <button onclick="closeModal('doctorProfileModal')" class="absolute top-5 right-5 text-slate-400 hover:text-slate-700 text-xl font-bold">×</button>
     <div class="flex items-center gap-4 mb-5">
-      <div id="docModalAvatar" class="w-16 h-16 rounded-2xl flex items-center justify-center text-white text-2xl font-black shadow-lg">EV</div>
+      <div id="docModalAvatar" class="w-16 h-16 rounded-2xl flex items-center justify-center text-white text-2xl font-black shadow-lg">DR</div>
       <div>
-        <h2 id="docModalHeadingName" class="text-lg font-extrabold text-slate-900">Dr. Elena Vance</h2>
-        <p id="docModalHeadingTitle" class="text-xs text-slate-500">DPT, OCS — Head of Orthopedic Rehab</p>
+        <h2 id="docModalHeadingName" class="text-lg font-extrabold text-slate-900">Add New Doctor / Staff</h2>
+        <p id="docModalHeadingTitle" class="text-xs text-slate-500">Add specialist profile to clinic &amp; booking page</p>
         <div class="mt-1" id="docModalStatusBadge"></div>
       </div>
     </div>
 
-    <!-- Doctor Edit Form -->
+    <!-- Doctor Add / Edit Form -->
     <form id="doctorEditForm" onsubmit="saveDoctorProfile(event)" class="space-y-3.5 text-xs">
-      <input type="hidden" id="docEditIndex">
+      <input type="hidden" id="docEditIndex" value="-1">
       <div>
-        <label class="font-bold text-slate-700 block mb-1">Doctor Full Name</label>
-        <input type="text" id="docEditName" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+        <label class="font-bold text-slate-700 block mb-1">Doctor Full Name *</label>
+        <input type="text" id="docEditName" required placeholder="e.g. Dr. Kashif Mehmood, DPT" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
       </div>
       <div>
-        <label class="font-bold text-slate-700 block mb-1">Professional Title & Degrees</label>
-        <input type="text" id="docEditTitle" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+        <label class="font-bold text-slate-700 block mb-1">Professional Title &amp; Degrees *</label>
+        <input type="text" id="docEditTitle" required placeholder="e.g. DPT, OCS — Orthopedic &amp; Spinal Rehab" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
       </div>
       <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="font-bold text-slate-700 block mb-1">Clinical Specialty</label>
-          <input type="text" id="docEditSpecialty" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+          <label class="font-bold text-slate-700 block mb-1">Clinical Specialty *</label>
+          <input type="text" id="docEditSpecialty" required placeholder="e.g. Musculoskeletal Rehab" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
         </div>
         <div>
           <label class="font-bold text-slate-700 block mb-1">Clinic Duty Status</label>
@@ -916,26 +916,36 @@
           </select>
         </div>
       </div>
-      <div class="grid grid-cols-3 gap-3">
+      <div class="grid grid-cols-2 gap-3">
         <div>
-          <label class="font-bold text-slate-700 block mb-1">Patients</label>
-          <input type="number" id="docEditPatients" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
-        </div>
-        <div>
-          <label class="font-bold text-slate-700 block mb-1">Sessions</label>
-          <input type="number" id="docEditSessions" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+          <label class="font-bold text-slate-700 block mb-1">Clinic Branch / Location</label>
+          <input type="text" id="docEditLocation" placeholder="e.g. Central Clinic" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
         </div>
         <div>
           <label class="font-bold text-slate-700 block mb-1">Rating (★)</label>
-          <input type="number" step="0.1" max="5.0" min="1.0" id="docEditRating" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+          <input type="number" step="0.1" max="5.0" min="1.0" id="docEditRating" value="4.9" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
         </div>
       </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Patients</label>
+          <input type="number" id="docEditPatients" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Sessions</label>
+          <input type="number" id="docEditSessions" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
+        </div>
+      </div>
+      <div>
+        <label class="font-bold text-slate-700 block mb-1">Experience / Bio (shown on Booking Page)</label>
+        <textarea id="docEditDesc" rows="2" placeholder="e.g. 10+ Yrs experience • Manual therapy, sciatica, and sports rehab." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none"></textarea>
+      </div>
       <div class="pt-3 flex gap-2">
-        <button type="button" onclick="deleteDoctorFromModal()" class="px-3.5 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-bold transition flex items-center gap-1" title="Delete this Doctor">
+        <button type="button" id="docModalDeleteBtn" onclick="deleteDoctorFromModal()" class="px-3.5 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-bold transition flex items-center gap-1" title="Delete this Doctor">
           <i class="fas fa-trash-alt"></i> Delete
         </button>
         <button type="button" onclick="closeModal('doctorProfileModal')" class="flex-1 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 font-bold text-slate-600">Cancel</button>
-        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-md">Save Doctor Profile</button>
+        <button type="submit" id="docModalSubmitBtn" class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-md">Save Doctor Profile</button>
       </div>
     </form>
   </div>
@@ -2495,50 +2505,95 @@ function deleteDoctorFromModal() {
   populateDoctorDropdowns();
 }
 
+function computeDoctorInitials(name) {
+  const base = String(name || '').split(',')[0].replace(/^dr\.?\s+/i, '').trim();
+  const parts = base.split(/\s+/).filter(Boolean);
+  return parts.map(p => p[0]).join('').slice(0, 2).toUpperCase() || 'DR';
+}
+
 function viewDoctorProfile(idx) {
   const d = appData.doctors[idx];
   if (!d) return;
 
   document.getElementById('docEditIndex').value = idx;
-  document.getElementById('docModalAvatar').textContent = d.initials || 'DR';
+  document.getElementById('docModalAvatar').textContent = d.initials || computeDoctorInitials(d.name);
   document.getElementById('docModalAvatar').style.background = `linear-gradient(135deg, ${d.color || '#0d9488'}, #0891b2)`;
   document.getElementById('docModalHeadingName').textContent = d.name;
-  document.getElementById('docModalHeadingTitle').textContent = d.title;
+  document.getElementById('docModalHeadingTitle').textContent = d.title || d.specialty || 'Physiotherapist';
   document.getElementById('docModalStatusBadge').innerHTML = d.status === 'On Duty' ? '<span class="badge badge-confirmed">On Duty</span>' : '<span class="badge badge-pending">On Leave</span>';
 
   const stats = getDoctorRoster(d);
-  document.getElementById('docEditName').value = d.name;
-  document.getElementById('docEditTitle').value = d.title;
-  document.getElementById('docEditSpecialty').value = d.specialty;
-  document.getElementById('docEditStatus').value = d.status;
+  document.getElementById('docEditName').value = d.name || '';
+  document.getElementById('docEditTitle').value = d.title || '';
+  document.getElementById('docEditSpecialty').value = d.specialty || '';
+  document.getElementById('docEditStatus').value = d.status === 'On Duty' ? 'On Duty' : 'Leave';
+  document.getElementById('docEditLocation').value = d.location || 'Central Clinic';
+  document.getElementById('docEditDesc').value = d.desc || '';
   document.getElementById('docEditPatients').value = stats.patientCount;
   document.getElementById('docEditSessions').value = stats.sessionCount > 0 ? stats.sessionCount : (d.sessions || 0);
   document.getElementById('docEditRating').value = d.rating || 4.9;
+
+  const delBtn = document.getElementById('docModalDeleteBtn');
+  if (delBtn) delBtn.classList.remove('hidden');
+  const subBtn = document.getElementById('docModalSubmitBtn');
+  if (subBtn) subBtn.textContent = 'Save Doctor Profile';
 
   openModal('doctorProfileModal');
 }
 
 function saveDoctorProfile(e) {
   e.preventDefault();
-  const idx = document.getElementById('docEditIndex').value;
-  const d = appData.doctors[idx];
-  if (!d) return;
+  const idx = Number(document.getElementById('docEditIndex').value);
+  const name = document.getElementById('docEditName').value.trim();
+  const title = document.getElementById('docEditTitle').value.trim();
+  const specialty = document.getElementById('docEditSpecialty').value.trim();
+  const status = document.getElementById('docEditStatus').value;
+  const location = (document.getElementById('docEditLocation')?.value || '').trim() || 'Central Clinic';
+  const desc = (document.getElementById('docEditDesc')?.value || '').trim();
+  const patients = Number(document.getElementById('docEditPatients').value) || 0;
+  const sessions = Number(document.getElementById('docEditSessions').value) || 0;
+  const rating = Number(document.getElementById('docEditRating').value) || 4.9;
+  const initials = computeDoctorInitials(name);
 
-  d.name = document.getElementById('docEditName').value.trim();
-  d.title = document.getElementById('docEditTitle').value.trim();
-  d.specialty = document.getElementById('docEditSpecialty').value.trim();
-  d.status = document.getElementById('docEditStatus').value;
-  d.patients = Number(document.getElementById('docEditPatients').value) || 0;
-  d.sessions = Number(document.getElementById('docEditSessions').value) || 0;
-  d.rating = Number(document.getElementById('docEditRating').value) || 4.9;
-
-  const parts = d.name.replace('Dr. ', '').split(' ');
-  d.initials = parts.map(p => p[0]).join('').slice(0, 2).toUpperCase() || 'DR';
+  if (idx >= 0 && appData.doctors[idx]) {
+    const d = appData.doctors[idx];
+    d.name = name;
+    d.fullName = name;
+    d.title = title;
+    d.specialty = specialty;
+    d.status = status;
+    d.location = location;
+    if (desc) d.desc = desc;
+    d.patients = patients;
+    d.sessions = sessions;
+    d.rating = rating;
+    d.initials = initials;
+    showToast(`Profile for ${d.name} updated successfully!`, 'success');
+  } else {
+    const palette = ['#0d9488', '#0891b2', '#7c3aed', '#f97316', '#0284c7', '#10b981'];
+    const color = palette[appData.doctors.length % palette.length];
+    const slugId = name.toLowerCase().split(',')[0].replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || ('doc-' + Date.now());
+    appData.doctors.push({
+      id: slugId,
+      name: name,
+      fullName: name,
+      title: title,
+      specialty: specialty,
+      patients: patients,
+      sessions: sessions,
+      rating: rating,
+      color: color,
+      initials: initials,
+      status: status,
+      location: location,
+      desc: desc || `${title} • ${specialty}`,
+      fee: 'PKR 25,000 / Session'
+    });
+    showToast(`Doctor ${name} added to clinic staff!`, 'success');
+  }
 
   saveData('doctors');
   closeModal('doctorProfileModal');
-  showToast(`Profile for ${d.name} updated successfully!`, 'success');
-
   renderDoctors();
   renderDoctorOnDuty();
   populateDoctorDropdowns();
@@ -2625,34 +2680,29 @@ function viewDoctorSchedule(idx) {
 }
 
 function showAddDoctorModal() {
-  const name = prompt('Enter Doctor Full Name (e.g. Dr. Kashif Mehmood):');
-  if (!name) return;
-  const specialty = prompt('Enter Clinical Specialty (e.g. Musculoskeletal Rehab):') || 'Physical Rehabilitation';
-  const title = prompt('Enter Degrees / Title (e.g. DPT, CMP):') || 'DPT — Physiotherapist';
+  document.getElementById('docEditIndex').value = '-1';
+  document.getElementById('docModalAvatar').textContent = 'DR';
+  document.getElementById('docModalAvatar').style.background = 'linear-gradient(135deg, #0d9488, #0891b2)';
+  document.getElementById('docModalHeadingName').textContent = 'Add New Doctor / Staff';
+  document.getElementById('docModalHeadingTitle').textContent = 'Add specialist to clinic staff & booking page';
+  document.getElementById('docModalStatusBadge').innerHTML = '<span class="badge badge-confirmed">New Specialist</span>';
 
-  const parts = name.replace('Dr. ', '').split(' ');
-  const initials = parts.map(p => p[0]).join('').slice(0, 2).toUpperCase() || 'DR';
+  document.getElementById('docEditName').value = '';
+  document.getElementById('docEditTitle').value = '';
+  document.getElementById('docEditSpecialty').value = '';
+  document.getElementById('docEditStatus').value = 'On Duty';
+  document.getElementById('docEditLocation').value = 'Central Clinic';
+  document.getElementById('docEditDesc').value = '';
+  document.getElementById('docEditPatients').value = '0';
+  document.getElementById('docEditSessions').value = '0';
+  document.getElementById('docEditRating').value = '5.0';
 
-  const newDoc = {
-    name: name,
-    fullName: name,
-    title: title,
-    specialty: specialty,
-    patients: 0,
-    sessions: 0,
-    rating: 5.0,
-    color: '#0d9488',
-    initials: initials,
-    status: 'On Duty',
-    fee: 'PKR 25,000 / Session'
-  };
+  const delBtn = document.getElementById('docModalDeleteBtn');
+  if (delBtn) delBtn.classList.add('hidden');
+  const subBtn = document.getElementById('docModalSubmitBtn');
+  if (subBtn) subBtn.textContent = 'Save Doctor';
 
-  appData.doctors.push(newDoc);
-  saveData('doctors');
-  showToast(`Doctor ${name} added to clinic staff!`, 'success');
-  renderDoctors();
-  renderDoctorOnDuty();
-  populateDoctorDropdowns();
+  openModal('doctorProfileModal');
 }
 
 function renderServices() {
