@@ -1125,6 +1125,10 @@
         <label class="font-bold text-slate-700 block mb-1">Total Sessions Recorded</label>
         <input type="number" id="srvSessions" value="25" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none">
       </div>
+      <div>
+        <label class="font-bold text-slate-700 block mb-1">Description (shown on Booking Page)</label>
+        <textarea id="srvDesc" rows="2" placeholder="e.g. Full orthopedic joint tests, motion capture & personalized recovery roadmap." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none"></textarea>
+      </div>
       <div class="pt-3 flex gap-2">
         <button type="button" onclick="closeModal('serviceModal')" class="flex-1 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 font-bold text-slate-600">Cancel</button>
         <button type="submit" class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-md">Save Service</button>
@@ -1198,12 +1202,20 @@
         <div>
           <label class="font-bold text-slate-700 block mb-1">Time Slot *</label>
           <select id="newApptTime" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none bg-white">
-            <option value="09:00 AM">09:00 AM</option>
-            <option value="10:30 AM">10:30 AM</option>
-            <option value="12:00 PM">12:00 PM</option>
-            <option value="02:00 PM">02:00 PM</option>
-            <option value="03:30 PM">03:30 PM</option>
-            <option value="05:00 PM">05:00 PM</option>
+            <option value="8:30 AM">8:30 AM</option>
+            <option value="9:15 AM">9:15 AM</option>
+            <option value="10:00 AM">10:00 AM</option>
+            <option value="10:45 AM">10:45 AM</option>
+            <option value="11:30 AM">11:30 AM</option>
+            <option value="1:00 PM">1:00 PM</option>
+            <option value="1:45 PM">1:45 PM</option>
+            <option value="2:30 PM">2:30 PM</option>
+            <option value="3:15 PM">3:15 PM</option>
+            <option value="4:00 PM">4:00 PM</option>
+            <option value="4:45 PM">4:45 PM</option>
+            <option value="5:30 PM">5:30 PM</option>
+            <option value="6:15 PM">6:15 PM</option>
+            <option value="7:00 PM">7:00 PM</option>
           </select>
         </div>
       </div>
@@ -1252,14 +1264,14 @@ const INITIAL_DOCTORS = [
   {name:'Dr. James Liu',fullName:'Dr. James Liu, DPT',title:'DPT - Pediatric, Geriatric & Posture Care',specialty:'Pediatric & Geriatric Physical Therapy',patients:0,sessions:0,rating:4.7,color:'#f97316',initials:'JL',status:'On Duty',fee:'PKR 20,000 / Session'}
 ];
 const INITIAL_SERVICES = [
-  {name:'Comprehensive Assessment',price:'PKR 27,000',duration:'60 Min',sessions:0,color:'#0d9488',icon:'fa-stethoscope'},
-  {name:'Orthopedic Rehabilitation',price:'PKR 27,000',duration:'50 Min',sessions:0,color:'#0891b2',icon:'fa-bone'},
-  {name:'Spinal & Lumbar Therapy',price:'PKR 22,000',duration:'45 Min',sessions:0,color:'#7c3aed',icon:'fa-spa'},
-  {name:'Sports Injury Recovery',price:'PKR 18,000',duration:'40 Min',sessions:0,color:'#f97316',icon:'fa-running'},
-  {name:'Post-Surgical Rehab',price:'PKR 32,000',duration:'55 Min',sessions:0,color:'#f43f5e',icon:'fa-procedures'},
-  {name:'Dry Needling / IMS',price:'PKR 15,000',duration:'30 Min',sessions:0,color:'#14b8a6',icon:'fa-syringe'},
-  {name:'Ultrasound Therapy',price:'PKR 12,000',duration:'25 Min',sessions:0,color:'#06b6d4',icon:'fa-wave-square'},
-  {name:'Pediatric Physio',price:'PKR 20,000',duration:'40 Min',sessions:0,color:'#8b5cf6',icon:'fa-child'}
+  {id:'initial-assessment',name:'Comprehensive Biomechanical Assessment',price:'PKR 27,000',duration:'60 Min',badge:'Recommended for New Patients',desc:'Full orthopedic joint tests, motion capture, root-cause diagnosis, and personalized recovery roadmap.',sessions:0,color:'#0d9488',icon:'fa-stethoscope'},
+  {id:'orthopedic',name:'Orthopedic Rehabilitation & Manual Therapy',price:'PKR 27,000',duration:'50 Min',badge:'Orthopedic Clinic',desc:'Evidence-based joint mobilization, soft tissue release, and functional strength restoration.',sessions:0,color:'#0891b2',icon:'fa-bone'},
+  {id:'spine',name:'Spinal Decompression & Lumbar Therapy',price:'PKR 22,000',duration:'45 Min',badge:'Spine Clinic',desc:'For herniated lumbar discs, acute sciatica nerve pain, spinal stenosis, and postural facet irritation.',sessions:0,color:'#7c3aed',icon:'fa-user-nurse'},
+  {id:'sports',name:'Sports Injury Recovery & Conditioning',price:'PKR 18,000',duration:'40 Min',badge:'Athletes',desc:'ACL rehabilitation, rotator cuff tendinitis, hamstring tears, ankle sprains, and sport-specific plyometrics.',sessions:0,color:'#f97316',icon:'fa-running'},
+  {id:'postop',name:'Post-Surgical Orthopedic Care',price:'PKR 32,000',duration:'55 Min',badge:'Post-Surgery',desc:'Safe structured phase-based recovery following total knee/hip arthroplasty, labral repairs, and fusions.',sessions:0,color:'#ef4444',icon:'fa-procedures'},
+  {id:'needling',name:'Dry Needling & Myofascial Release',price:'PKR 15,000',duration:'30 Min',badge:'Trigger Point Therapy',desc:'Targeted intramuscular dry needling and myofascial release for stubborn knots and muscle tension.',sessions:0,color:'#14b8a6',icon:'fa-syringe'},
+  {id:'ultrasound',name:'Ultrasound & Electrotherapy Modalities',price:'PKR 12,000',duration:'25 Min',badge:'High-Tech Modality',desc:'Therapeutic ultrasound, TENS, and interferential current to accelerate tissue healing and reduce inflammation.',sessions:0,color:'#0284c7',icon:'fa-wave-square'},
+  {id:'pediatric',name:'Pediatric & Posture Physio',price:'PKR 20,000',duration:'40 Min',badge:'Pediatric & Posture',desc:'Gentle developmental mobility, scoliosis/posture correction, and ergonomic alignment for children and teens.',sessions:0,color:'#a855f7',icon:'fa-child'}
 ];
 const INITIAL_PAYMENTS = [];
 const INITIAL_MESSAGES = [];
@@ -2081,8 +2093,27 @@ function saveNewAppointment(e) {
   const payment = document.getElementById('newApptPayment').value;
   const pain = document.getElementById('newApptPain').value.trim();
 
+  // Format ISO date (YYYY-MM-DD) to match booking calendar display (e.g. Sat, Dec 19)
+  let displayDay = date;
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    const [y, m, d] = date.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    displayDay = `${days[dt.getDay()]}, ${months[dt.getMonth()]} ${dt.getDate()}`;
+  }
+
+  if (window.ErgoDB && typeof window.ErgoDB.isSlotBooked === 'function' &&
+      window.ErgoDB.isSlotBooked(displayDay, time, doctor, date)) {
+    showToast(`Slot ${displayDay} at ${time} for ${doctor} is already booked!`, 'warning');
+    return;
+  }
+
+  const matchedService = appData.services.find(s => s.name === service);
+  const serviceFee = matchedService ? matchedService.price : 'PKR 27,000';
+
   const newId = 'EM-' + Math.floor(10000 + Math.random() * 90000);
-  const formattedDate = `${date}, ${time}`;
+  const formattedDate = `${displayDay}, ${time}`;
 
   const newAppt = {
     id: newId,
@@ -2091,6 +2122,8 @@ function saveNewAppointment(e) {
     service: service,
     doctor: doctor,
     date: formattedDate,
+    appointmentDate: displayDay,
+    isoDate: date,
     datetime: formattedDate,
     time: time,
     phone: phone,
@@ -2099,8 +2132,8 @@ function saveNewAppointment(e) {
     paymentMethod: payment,
     transactionId: payment === 'Cash on Delivery' ? 'CASH-AT-CLINIC' : 'DIRECT-ADMIN',
     status: payment === 'Cash on Delivery' ? 'Pending' : 'Confirmed',
-    amount: 'PKR 27,000',
-    price: 'PKR 27,000',
+    amount: serviceFee,
+    price: serviceFee,
     painArea: pain || 'General Physical Assessment',
     painLevel: 5,
     bookedAt: new Date().toISOString()
@@ -2114,7 +2147,7 @@ function saveNewAppointment(e) {
     bookingId: newId,
     patient: patient,
     service: service,
-    amount: 'PKR 27,000',
+    amount: serviceFee,
     method: payment,
     date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
     status: payment === 'Cash on Delivery' ? 'Pending' : 'Paid'
@@ -2668,6 +2701,8 @@ function showAddServiceModal() {
   document.getElementById('srvPrice').value = 'PKR 25,000';
   document.getElementById('srvDuration').value = '45 Min';
   document.getElementById('srvSessions').value = '0';
+  const descEl = document.getElementById('srvDesc');
+  if (descEl) descEl.value = '';
   openModal('serviceModal');
 }
 
@@ -2681,6 +2716,8 @@ function editServiceModalOpen(idx) {
   document.getElementById('srvPrice').value = s.price;
   document.getElementById('srvDuration').value = s.duration || '45 Min';
   document.getElementById('srvSessions').value = s.sessions || 0;
+  const descEl = document.getElementById('srvDesc');
+  if (descEl) descEl.value = s.desc || '';
   openModal('serviceModal');
 }
 
@@ -2691,18 +2728,24 @@ function saveServiceForm(e) {
   const price = document.getElementById('srvPrice').value.trim();
   const duration = document.getElementById('srvDuration').value.trim();
   const sessions = Number(document.getElementById('srvSessions').value) || 0;
+  const desc = (document.getElementById('srvDesc')?.value || '').trim();
 
   if (idx >= 0 && appData.services[idx]) {
     appData.services[idx].name = name;
     appData.services[idx].price = price;
     appData.services[idx].duration = duration;
     appData.services[idx].sessions = sessions;
+    if (desc) appData.services[idx].desc = desc;
     showToast('Service updated successfully!', 'success');
   } else {
+    const slugId = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || ('srv-' + Date.now());
     appData.services.push({
+      id: slugId,
       name: name,
       price: price,
       duration: duration,
+      desc: desc || 'Personalized evidence-based physiotherapy session tailored to your clinical recovery plan.',
+      badge: 'Clinical Service',
       sessions: sessions,
       color: '#0d9488',
       icon: 'fa-hand-holding-medical'
