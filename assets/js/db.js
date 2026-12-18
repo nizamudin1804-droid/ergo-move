@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Ergo Move Cloud Database & Synchronization Layer
  * Real-time synchronization across Mobile, Laptop, and Tablet devices
  * Powered by Firebase Realtime Database REST API with localStorage fallback
@@ -67,14 +67,94 @@
   ];
 
   const DEFAULT_SERVICES = [
-    { name: 'Comprehensive Biomechanical Assessment', price: 'PKR 27,000', duration: '60 Min', sessions: 0, color: '#0d9488', icon: 'fa-stethoscope' },
-    { name: 'Orthopedic Rehabilitation & Manual Therapy', price: 'PKR 27,000', duration: '50 Min', sessions: 0, color: '#0891b2', icon: 'fa-bone' },
-    { name: 'Spinal Decompression & Lumbar Therapy', price: 'PKR 22,000', duration: '45 Min', sessions: 0, color: '#7c3aed', icon: 'fa-user-nurse' },
-    { name: 'Sports Injury Recovery & Conditioning', price: 'PKR 18,000', duration: '40 Min', sessions: 0, color: '#f97316', icon: 'fa-running' },
-    { name: 'Post-Surgical Orthopedic Care', price: 'PKR 32,000', duration: '55 Min', sessions: 0, color: '#ef4444', icon: 'fa-procedures' },
-    { name: 'Dry Needling & Myofascial Release', price: 'PKR 15,000', duration: '30 Min', sessions: 0, color: '#14b8a6', icon: 'fa-syringe' },
-    { name: 'Ultrasound & Electrotherapy Modalities', price: 'PKR 12,000', duration: '25 Min', sessions: 0, color: '#0284c7', icon: 'fa-wave-square' },
-    { name: 'Pediatric & Posture Physio', price: 'PKR 20,000', duration: '40 Min', sessions: 0, color: '#a855f7', icon: 'fa-child' }
+    {
+      id: 'initial-assessment',
+      name: 'Comprehensive Biomechanical Assessment',
+      price: 'PKR 27,000',
+      duration: '60 Min',
+      badge: 'Recommended for New Patients',
+      desc: 'Full orthopedic joint tests, motion capture, root-cause diagnosis, and personalized recovery roadmap.',
+      sessions: 0,
+      color: '#0d9488',
+      icon: 'fa-stethoscope'
+    },
+    {
+      id: 'orthopedic',
+      name: 'Orthopedic Rehabilitation & Manual Therapy',
+      price: 'PKR 27,000',
+      duration: '50 Min',
+      badge: 'Orthopedic Clinic',
+      desc: 'Evidence-based joint mobilization, soft tissue release, and functional strength restoration.',
+      sessions: 0,
+      color: '#0891b2',
+      icon: 'fa-bone'
+    },
+    {
+      id: 'spine',
+      name: 'Spinal Decompression & Lumbar Therapy',
+      price: 'PKR 22,000',
+      duration: '45 Min',
+      badge: 'Spine Clinic',
+      desc: 'For herniated lumbar discs, acute sciatica nerve pain, spinal stenosis, and postural facet irritation.',
+      sessions: 0,
+      color: '#7c3aed',
+      icon: 'fa-user-nurse'
+    },
+    {
+      id: 'sports',
+      name: 'Sports Injury Recovery & Conditioning',
+      price: 'PKR 18,000',
+      duration: '40 Min',
+      badge: 'Athletes',
+      desc: 'ACL rehabilitation, rotator cuff tendinitis, hamstring tears, ankle sprains, and sport-specific plyometrics.',
+      sessions: 0,
+      color: '#f97316',
+      icon: 'fa-running'
+    },
+    {
+      id: 'postop',
+      name: 'Post-Surgical Orthopedic Care',
+      price: 'PKR 32,000',
+      duration: '55 Min',
+      badge: 'Post-Surgery',
+      desc: 'Safe structured phase-based recovery following total knee/hip arthroplasty, labral repairs, and fusions.',
+      sessions: 0,
+      color: '#ef4444',
+      icon: 'fa-procedures'
+    },
+    {
+      id: 'needling',
+      name: 'Dry Needling & Myofascial Release',
+      price: 'PKR 15,000',
+      duration: '30 Min',
+      badge: 'Trigger Point Therapy',
+      desc: 'Targeted intramuscular dry needling and myofascial release for stubborn knots and muscle tension.',
+      sessions: 0,
+      color: '#14b8a6',
+      icon: 'fa-syringe'
+    },
+    {
+      id: 'ultrasound',
+      name: 'Ultrasound & Electrotherapy Modalities',
+      price: 'PKR 12,000',
+      duration: '25 Min',
+      badge: 'High-Tech Modality',
+      desc: 'Therapeutic ultrasound, TENS, and interferential current to accelerate tissue healing and reduce inflammation.',
+      sessions: 0,
+      color: '#0284c7',
+      icon: 'fa-wave-square'
+    },
+    {
+      id: 'pediatric',
+      name: 'Pediatric & Posture Physio',
+      price: 'PKR 20,000',
+      duration: '40 Min',
+      badge: 'Pediatric & Posture',
+      desc: 'Gentle developmental mobility, scoliosis/posture correction, and ergonomic alignment for children and teens.',
+      sessions: 0,
+      color: '#a855f7',
+      icon: 'fa-child'
+    }
   ];
 
   const DEFAULT_APPOINTMENTS = [];
@@ -94,6 +174,65 @@
     if (Array.isArray(val)) return val.filter(Boolean);
     if (val && typeof val === 'object') return Object.values(val).filter(Boolean);
     return [];
+  }
+
+  const MONTH_NAMES = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+  function normalizeDoctorBase(name) {
+    return String(name || '').split(',')[0].trim().toLowerCase();
+  }
+
+  function normalizeTimeSlot(t) {
+    const raw = String(t || '').trim().toUpperCase().replace(/\s+/g, ' ');
+    const m = raw.match(/^0?(\d{1,2}):(\d{2})\s*(AM|PM)$/);
+    if (m) return `${Number(m[1])}:${m[2]} ${m[3]}`;
+    return raw;
+  }
+
+  function extractDateInfo(rawDate, explicitIso) {
+    let isoDate = String(explicitIso || '').trim();
+    let monthDay = '';
+    const str = String(rawDate || '').trim();
+
+    const isoMatch = (isoDate || str).match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (isoMatch) {
+      const y = isoMatch[1];
+      const mIdx = Number(isoMatch[2]) - 1;
+      const dNum = Number(isoMatch[3]);
+      if (!isoDate) {
+        isoDate = `${y}-${String(mIdx + 1).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
+      }
+      if (MONTH_NAMES[mIdx] && dNum) {
+        monthDay = `${MONTH_NAMES[mIdx]} ${dNum}`;
+      }
+    }
+
+    if (!monthDay) {
+      const mdMatch = str.toLowerCase().match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})\b/);
+      if (mdMatch) {
+        monthDay = `${mdMatch[1]} ${Number(mdMatch[2])}`;
+      }
+    }
+
+    return { isoDate, monthDay };
+  }
+
+  function extractApptTime(appt) {
+    if (!appt) return '';
+    if (appt.time) return normalizeTimeSlot(appt.time);
+    const combined = String(appt.datetime || appt.date || '');
+    const m = combined.match(/(\d{1,2}:\d{2}\s*(?:AM|PM))/i);
+    return m ? normalizeTimeSlot(m[1]) : '';
+  }
+
+  function datesMatch(infoA, infoB) {
+    if (infoA.isoDate && infoB.isoDate) {
+      return infoA.isoDate === infoB.isoDate;
+    }
+    if (infoA.monthDay && infoB.monthDay) {
+      return infoA.monthDay === infoB.monthDay;
+    }
+    return false;
   }
 
   const DB = {
@@ -460,8 +599,29 @@
         ]);
       } catch (e) {}
 
-      if (!this.data.appointments.some(a => a.id === apptData.id)) {
+      // Prevent double booking of the same doctor + date + time slot
+      const targetDate = apptData.appointmentDate || apptData.date;
+      if (targetDate && apptData.time && this.isSlotBooked(targetDate, apptData.time, apptData.doctor, apptData.isoDate)) {
+        const conflictErr = new Error('This date and time slot has already been booked by another patient.');
+        conflictErr.code = 'SLOT_ALREADY_BOOKED';
+        throw conflictErr;
+      }
+
+      const isNewAppt = !this.data.appointments.some(a => a.id === apptData.id);
+      if (isNewAppt) {
         this.data.appointments.unshift(apptData);
+
+        // Increment booked sessions counter for matching service
+        if (apptData.service && Array.isArray(this.data.services)) {
+          const targetSrv = String(apptData.service).trim().toLowerCase();
+          const srvIdx = this.data.services.findIndex(s => {
+            const sn = String(s.name || '').trim().toLowerCase();
+            return sn === targetSrv || targetSrv.includes(sn) || sn.includes(targetSrv);
+          });
+          if (srvIdx >= 0) {
+            this.data.services[srvIdx].sessions = (Number(this.data.services[srvIdx].sessions) || 0) + 1;
+          }
+        }
       }
 
       const existingPatIndex = this.data.patients.findIndex(
@@ -512,7 +672,8 @@
         this.saveCollection('appointments'),
         this.saveCollection('patients'),
         this.saveCollection('payments'),
-        this.saveCollection('notifications')
+        this.saveCollection('notifications'),
+        this.saveCollection('services')
       ]);
 
       return apptData;
@@ -554,6 +715,76 @@
     getDoctors: function() {
       return this.data.doctors && this.data.doctors.length > 0 ? this.data.doctors : DEFAULT_DOCTORS;
     },
+
+    getServices: function() {
+      return this.data.services && this.data.services.length > 0 ? this.data.services : DEFAULT_SERVICES;
+    },
+
+    getAppointments: function() {
+      if (Array.isArray(this.data.appointments) && this.data.appointments.length > 0) {
+        return this.data.appointments;
+      }
+      try {
+        const local = JSON.parse(localStorage.getItem('em_appointments') || '[]');
+        return Array.isArray(local) ? local : [];
+      } catch (e) {
+        return [];
+      }
+    },
+
+    isSlotBooked: function(dateStr, timeStr, doctorName, isoDate) {
+      const targetTime = normalizeTimeSlot(timeStr);
+      const targetDate = extractDateInfo(dateStr, isoDate);
+      if (!targetTime || (!targetDate.isoDate && !targetDate.monthDay)) return false;
+
+      const appts = this.getAppointments();
+      const targetDocBase = normalizeDoctorBase(doctorName);
+      const isFirstAvail = targetDocBase.includes('first available');
+
+      const matchingTimeAppts = appts.filter(appt => {
+        if (!appt) return false;
+        if (String(appt.status || '').toLowerCase() === 'cancelled') return false;
+        const apptTime = extractApptTime(appt);
+        if (apptTime !== targetTime) return false;
+        const apptDate = extractDateInfo(appt.appointmentDate || appt.date || appt.datetime, appt.isoDate);
+        return datesMatch(targetDate, apptDate);
+      });
+
+      if (matchingTimeAppts.length === 0) return false;
+      if (!targetDocBase) return true;
+
+      if (isFirstAvail) {
+        const onDutyDocs = this.getDoctors().filter(d => String(d.status || 'On Duty').toLowerCase() !== 'leave' && String(d.status || '').toLowerCase() !== 'on leave');
+        if (onDutyDocs.length === 0) return matchingTimeAppts.length > 0;
+        const bookedDocBases = new Set(matchingTimeAppts.map(a => normalizeDoctorBase(a.doctor)));
+        return onDutyDocs.every(d => bookedDocBases.has(normalizeDoctorBase(d.name || d.fullName)));
+      }
+
+      return matchingTimeAppts.some(a => normalizeDoctorBase(a.doctor) === targetDocBase);
+    },
+
+    getBookedSlotsForDate: function(dateStr, doctorName, isoDate) {
+      const booked = new Set();
+      const targetDate = extractDateInfo(dateStr, isoDate);
+      if (!targetDate.isoDate && !targetDate.monthDay) return booked;
+
+      const appts = this.getAppointments();
+      appts.forEach(appt => {
+        if (!appt) return;
+        if (String(appt.status || '').toLowerCase() === 'cancelled') return;
+        const apptDate = extractDateInfo(appt.appointmentDate || appt.date || appt.datetime, appt.isoDate);
+        if (!datesMatch(targetDate, apptDate)) return;
+        const t = extractApptTime(appt);
+        if (t && this.isSlotBooked(dateStr, t, doctorName, isoDate)) {
+          booked.add(t);
+        }
+      });
+
+      return booked;
+    },
+
+    normalizeTimeSlot: normalizeTimeSlot,
+    extractDateInfo: extractDateInfo,
 
     updateDoctor: async function(index, docData) {
       if (this.data.doctors[index]) {
