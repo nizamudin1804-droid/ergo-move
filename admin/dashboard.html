@@ -937,6 +937,19 @@
         </div>
       </div>
       <div>
+        <label class="font-bold text-slate-700 block mb-1.5">Weekly Off Days (Select days doctor is NOT available)</label>
+        <div class="grid grid-cols-7 gap-1.5 text-center" id="docEditOffDaysGroup">
+          <label class="cursor-pointer"><input type="checkbox" class="doc-off-day sr-only peer" value="Mon"><span class="block py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-rose-500 peer-checked:text-white peer-checked:border-rose-500 transition">Mon</span></label>
+          <label class="cursor-pointer"><input type="checkbox" class="doc-off-day sr-only peer" value="Tue"><span class="block py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-rose-500 peer-checked:text-white peer-checked:border-rose-500 transition">Tue</span></label>
+          <label class="cursor-pointer"><input type="checkbox" class="doc-off-day sr-only peer" value="Wed"><span class="block py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-rose-500 peer-checked:text-white peer-checked:border-rose-500 transition">Wed</span></label>
+          <label class="cursor-pointer"><input type="checkbox" class="doc-off-day sr-only peer" value="Thu"><span class="block py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-rose-500 peer-checked:text-white peer-checked:border-rose-500 transition">Thu</span></label>
+          <label class="cursor-pointer"><input type="checkbox" class="doc-off-day sr-only peer" value="Fri"><span class="block py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-rose-500 peer-checked:text-white peer-checked:border-rose-500 transition">Fri</span></label>
+          <label class="cursor-pointer"><input type="checkbox" class="doc-off-day sr-only peer" value="Sat"><span class="block py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-rose-500 peer-checked:text-white peer-checked:border-rose-500 transition">Sat</span></label>
+          <label class="cursor-pointer"><input type="checkbox" class="doc-off-day sr-only peer" value="Sun" checked><span class="block py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600 peer-checked:bg-rose-500 peer-checked:text-white peer-checked:border-rose-500 transition">Sun</span></label>
+        </div>
+        <p class="text-[10px] text-slate-400 mt-1">Red = Off Day (blocked on Booking Page). Use the <strong>Schedule</strong> button for custom hours per day.</p>
+      </div>
+      <div>
         <label class="font-bold text-slate-700 block mb-1">Experience / Bio (shown on Booking Page)</label>
         <textarea id="docEditDesc" rows="2" placeholder="e.g. 10+ Yrs experience • Manual therapy, sciatica, and sports rehab." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-teal-400 focus:outline-none"></textarea>
       </div>
@@ -951,18 +964,22 @@
   </div>
 </div>
 
-<!-- 4. DOCTOR SCHEDULE MODAL (Schedule Button) -->
+<!-- 4. DOCTOR SCHEDULE MODAL (Editable Weekly Availability & Off Days) -->
 <div id="doctorScheduleModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop">
-  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 relative modal-content">
+  <div class="bg-white rounded-3xl shadow-2xl w-full max-w-xl p-6 relative modal-content max-h-[90vh] overflow-y-auto">
     <button onclick="closeModal('doctorScheduleModal')" class="absolute top-5 right-5 text-slate-400 hover:text-slate-700 text-xl font-bold">×</button>
     <h2 class="text-lg font-extrabold text-slate-900 mb-1" id="docScheduleName">Doctor Schedule</h2>
-    <p class="text-xs text-slate-500 mb-4">Weekly availability slots and assigned bookings</p>
-    <div class="space-y-2 text-xs" id="docScheduleDays">
-      <!-- Days list -->
-    </div>
-    <div class="mt-4 pt-4 border-t border-slate-100 flex justify-end">
-      <button onclick="closeModal('doctorScheduleModal')" class="px-5 py-2 rounded-xl bg-teal-600 text-white font-bold text-xs">Done</button>
-    </div>
+    <p class="text-xs text-slate-500 mb-4">Set which days &amp; hours this specialist is available. Unchecked days are marked <strong>Off</strong> on the Booking Page.</p>
+    <form id="doctorScheduleForm" onsubmit="saveDoctorSchedule(event)">
+      <input type="hidden" id="docScheduleIndex">
+      <div class="space-y-2 text-xs" id="docScheduleDays">
+        <!-- Dynamic editable days list -->
+      </div>
+      <div class="mt-5 pt-4 border-t border-slate-100 flex gap-2">
+        <button type="button" onclick="closeModal('doctorScheduleModal')" class="flex-1 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 font-bold text-slate-600 text-xs">Cancel</button>
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-md">Save Weekly Schedule</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -2113,6 +2130,12 @@ function saveNewAppointment(e) {
     displayDay = `${days[dt.getDay()]}, ${months[dt.getMonth()]} ${dt.getDate()}`;
   }
 
+  if (window.ErgoDB && typeof window.ErgoDB.isDoctorAvailableAt === 'function' &&
+      !window.ErgoDB.isDoctorAvailableAt(doctor, displayDay, time, date)) {
+    showToast(`${doctor} is Off / unavailable on ${displayDay} at ${time}!`, 'warning');
+    return;
+  }
+
   if (window.ErgoDB && typeof window.ErgoDB.isSlotBooked === 'function' &&
       window.ErgoDB.isSlotBooked(displayDay, time, doctor, date)) {
     showToast(`Slot ${displayDay} at ${time} for ${doctor} is already booked!`, 'warning');
@@ -2414,6 +2437,9 @@ function renderDoctors() {
     const stats = getDoctorRoster(d);
     const livePatients = stats.patientCount;
     const liveSessions = stats.sessionCount > 0 ? stats.sessionCount : (d.sessions || 0);
+    const sched = (window.ErgoDB && window.ErgoDB.getDoctorSchedule) ? window.ErgoDB.getDoctorSchedule(d) : (d.schedule || null);
+    const offDays = sched ? ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].filter(day => sched[day] && sched[day].active === false) : ['Sun'];
+    const offLabel = offDays.length > 0 ? `Off: ${offDays.join(', ')}` : 'All 7 Days Active';
 
     return `
     <div class="card p-5 hover:shadow-xl transition group border border-slate-200/80 relative">
@@ -2428,8 +2454,9 @@ function renderDoctors() {
         <div class="flex-1 min-w-0">
           <div class="font-extrabold text-slate-900 text-sm truncate">${d.name}</div>
           <div class="text-xs text-slate-500 mt-0.5 truncate">${d.title}</div>
-          <div class="mt-1">
+          <div class="mt-1 flex flex-wrap items-center gap-1.5">
             ${d.status === 'On Duty' ? '<span class="badge badge-confirmed"><i class="fas fa-check-circle text-[9px]"></i> On Duty</span>' : '<span class="badge badge-pending"><i class="fas fa-moon text-[9px]"></i> On Leave</span>'}
+            <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">${offLabel}</span>
           </div>
         </div>
       </div>
@@ -2538,6 +2565,13 @@ function viewDoctorProfile(idx) {
   const subBtn = document.getElementById('docModalSubmitBtn');
   if (subBtn) subBtn.textContent = 'Save Doctor Profile';
 
+  // Sync off-days checkboxes from doctor's schedule
+  const sched = (window.ErgoDB && window.ErgoDB.getDoctorSchedule) ? window.ErgoDB.getDoctorSchedule(d) : (d.schedule || null);
+  document.querySelectorAll('#docEditOffDaysGroup .doc-off-day').forEach(cb => {
+    const dayCfg = sched ? sched[cb.value] : null;
+    cb.checked = dayCfg ? (dayCfg.active === false) : (cb.value === 'Sun');
+  });
+
   openModal('doctorProfileModal');
 }
 
@@ -2555,6 +2589,21 @@ function saveDoctorProfile(e) {
   const rating = Number(document.getElementById('docEditRating').value) || 4.9;
   const initials = computeDoctorInitials(name);
 
+  const offSet = new Set(
+    Array.from(document.querySelectorAll('#docEditOffDaysGroup .doc-off-day:checked')).map(cb => cb.value)
+  );
+  const baseSched = (idx >= 0 && appData.doctors[idx] && window.ErgoDB && window.ErgoDB.getDoctorSchedule)
+    ? window.ErgoDB.getDoctorSchedule(appData.doctors[idx])
+    : (window.ErgoDB && window.ErgoDB.createDefaultWeeklySchedule ? window.ErgoDB.createDefaultWeeklySchedule() : {
+        Mon:{active:true,start:'8:30 AM',end:'7:00 PM'}, Tue:{active:true,start:'8:30 AM',end:'7:00 PM'},
+        Wed:{active:true,start:'8:30 AM',end:'7:00 PM'}, Thu:{active:true,start:'8:30 AM',end:'7:00 PM'},
+        Fri:{active:true,start:'8:30 AM',end:'7:00 PM'}, Sat:{active:true,start:'8:30 AM',end:'7:00 PM'},
+        Sun:{active:false,start:'8:30 AM',end:'7:00 PM'}
+      });
+  Object.keys(baseSched).forEach(dayKey => {
+    baseSched[dayKey].active = !offSet.has(dayKey);
+  });
+
   if (idx >= 0 && appData.doctors[idx]) {
     const d = appData.doctors[idx];
     d.name = name;
@@ -2568,6 +2617,7 @@ function saveDoctorProfile(e) {
     d.sessions = sessions;
     d.rating = rating;
     d.initials = initials;
+    d.schedule = baseSched;
     showToast(`Profile for ${d.name} updated successfully!`, 'success');
   } else {
     const palette = ['#0d9488', '#0891b2', '#7c3aed', '#f97316', '#0284c7', '#10b981'];
@@ -2587,6 +2637,7 @@ function saveDoctorProfile(e) {
       status: status,
       location: location,
       desc: desc || `${title} • ${specialty}`,
+      schedule: baseSched,
       fee: 'PKR 25,000 / Session'
     });
     showToast(`Doctor ${name} added to clinic staff!`, 'success');
@@ -2642,41 +2693,114 @@ function viewDoctorPatients(idx) {
   openModal('doctorPatientsModal');
 }
 
+function toggleScheduleDayRow(dayKey) {
+  const row = document.getElementById('sched-row-' + dayKey);
+  const cb = document.getElementById('sched-active-' + dayKey);
+  const startSel = document.getElementById('sched-start-' + dayKey);
+  const endSel = document.getElementById('sched-end-' + dayKey);
+  const badge = document.getElementById('sched-badge-' + dayKey);
+  if (!row || !cb) return;
+
+  const isActive = cb.checked;
+  if (startSel) startSel.disabled = !isActive;
+  if (endSel) endSel.disabled = !isActive;
+  row.className = `grid grid-cols-12 items-center gap-2 p-2.5 rounded-xl border transition ${isActive ? 'bg-white border-slate-200' : 'bg-rose-50/60 border-rose-200 opacity-85'}`;
+  if (badge) {
+    badge.className = `badge ${isActive ? 'badge-confirmed' : 'badge-cancelled'}`;
+    badge.textContent = isActive ? 'Available' : 'Off Day';
+  }
+}
+
 function viewDoctorSchedule(idx) {
   const d = appData.doctors[idx];
   if (!d) return;
 
+  document.getElementById('docScheduleIndex').value = idx;
   document.getElementById('docScheduleName').textContent = `${d.name}'s Weekly Schedule`;
   const container = document.getElementById('docScheduleDays');
   if (!container) return;
 
-  const docAppts = appData.appointments.filter(a => doctorMatchesRecord(d, a.doctor));
-
-  const days = [
-    {day:'Monday',time:'09:00 AM – 05:00 PM',status:'Active'},
-    {day:'Tuesday',time:'09:00 AM – 05:00 PM',status:'Active'},
-    {day:'Wednesday',time:'09:00 AM – 05:00 PM',status:'Active'},
-    {day:'Thursday',time:'09:00 AM – 05:00 PM',status:'Active'},
-    {day:'Friday',time:'09:00 AM – 01:00 PM',status:'Active'},
-    {day:'Saturday',time:'10:00 AM – 03:00 PM',status:'Active'},
-    {day:'Sunday',time:'Closed / Emergency Only',status:'Off'}
+  const docAppts = appData.appointments.filter(a => doctorMatchesRecord(d, a.doctor) && String(a.status || '').toLowerCase() !== 'cancelled');
+  const sched = (window.ErgoDB && window.ErgoDB.getDoctorSchedule)
+    ? window.ErgoDB.getDoctorSchedule(d)
+    : (d.schedule || {});
+  const slotOpts = (window.ErgoDB && window.ErgoDB.CLINIC_TIME_SLOTS) || [
+    '8:30 AM', '9:15 AM', '10:00 AM', '10:45 AM', '11:30 AM',
+    '1:00 PM', '1:45 PM', '2:30 PM', '3:15 PM', '4:00 PM',
+    '4:45 PM', '5:30 PM', '6:15 PM', '7:00 PM'
   ];
 
+  const dayMeta = [
+    { key: 'Mon', label: 'Monday' },
+    { key: 'Tue', label: 'Tuesday' },
+    { key: 'Wed', label: 'Wednesday' },
+    { key: 'Thu', label: 'Thursday' },
+    { key: 'Fri', label: 'Friday' },
+    { key: 'Sat', label: 'Saturday' },
+    { key: 'Sun', label: 'Sunday' }
+  ];
+
+  const buildTimeOptions = (selectedVal) => slotOpts.map(t =>
+    `<option value="${t}" ${t === selectedVal ? 'selected' : ''}>${t}</option>`
+  ).join('');
+
   container.innerHTML = `
-    <div class="mb-3 p-3 bg-teal-50 rounded-xl border border-teal-200">
-      <span class="font-bold text-teal-900 block text-xs">Assigned Bookings:</span>
-      <span class="text-[11px] text-teal-700 font-semibold">${docAppts.length} patients currently booked with this specialist.</span>
-    </div>
-    ${days.map(dy => `
-      <div class="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 ${dy.status === 'Off' ? 'bg-slate-50 opacity-60' : 'bg-white'}">
-        <span class="font-bold text-slate-800">${dy.day}</span>
-        <span class="text-slate-500 text-[11px]">${dy.time}</span>
-        <span class="badge ${dy.status === 'Active' ? 'badge-confirmed' : 'badge-new'}">${dy.status}</span>
+    <div class="mb-3 p-3 bg-teal-50 rounded-xl border border-teal-200 flex items-center justify-between">
+      <div>
+        <span class="font-bold text-teal-900 block text-xs">Active Assigned Bookings</span>
+        <span class="text-[11px] text-teal-700 font-semibold">${docAppts.length} patient(s) currently booked with this specialist.</span>
       </div>
-    `).join('')}
+      <span class="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-white text-teal-800 border border-teal-200">Synced Live</span>
+    </div>
+    ${dayMeta.map(dm => {
+      const cfg = sched[dm.key] || { active: dm.key !== 'Sun', start: '8:30 AM', end: '7:00 PM' };
+      const isActive = cfg.active !== false;
+      return `
+        <div id="sched-row-${dm.key}" class="grid grid-cols-12 items-center gap-2 p-2.5 rounded-xl border transition ${isActive ? 'bg-white border-slate-200' : 'bg-rose-50/60 border-rose-200 opacity-85'}">
+          <label class="col-span-4 flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="sched-active-${dm.key}" ${isActive ? 'checked' : ''} onchange="toggleScheduleDayRow('${dm.key}')" class="accent-teal-600 w-4 h-4 rounded">
+            <span class="font-bold text-slate-800">${dm.label}</span>
+          </label>
+          <div class="col-span-3">
+            <select id="sched-start-${dm.key}" ${isActive ? '' : 'disabled'} class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-[11px] bg-white disabled:bg-slate-100 disabled:text-slate-400">
+              ${buildTimeOptions(cfg.start || '8:30 AM')}
+            </select>
+          </div>
+          <div class="col-span-3">
+            <select id="sched-end-${dm.key}" ${isActive ? '' : 'disabled'} class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-[11px] bg-white disabled:bg-slate-100 disabled:text-slate-400">
+              ${buildTimeOptions(cfg.end || '7:00 PM')}
+            </select>
+          </div>
+          <div class="col-span-2 text-right">
+            <span id="sched-badge-${dm.key}" class="badge ${isActive ? 'badge-confirmed' : 'badge-cancelled'}">${isActive ? 'Available' : 'Off Day'}</span>
+          </div>
+        </div>
+      `;
+    }).join('')}
   `;
 
   openModal('doctorScheduleModal');
+}
+
+function saveDoctorSchedule(e) {
+  e.preventDefault();
+  const idx = Number(document.getElementById('docScheduleIndex').value);
+  const d = appData.doctors[idx];
+  if (!d) return;
+
+  const newSchedule = {};
+  ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(dayKey => {
+    const active = Boolean(document.getElementById('sched-active-' + dayKey)?.checked);
+    const start = document.getElementById('sched-start-' + dayKey)?.value || '8:30 AM';
+    const end = document.getElementById('sched-end-' + dayKey)?.value || '7:00 PM';
+    newSchedule[dayKey] = { active, start, end };
+  });
+
+  d.schedule = newSchedule;
+  saveData('doctors');
+  closeModal('doctorScheduleModal');
+  renderDoctors();
+  showToast(`Weekly schedule updated for ${d.name} & synced to Booking Page!`, 'success');
 }
 
 function showAddDoctorModal() {
@@ -2696,6 +2820,10 @@ function showAddDoctorModal() {
   document.getElementById('docEditPatients').value = '0';
   document.getElementById('docEditSessions').value = '0';
   document.getElementById('docEditRating').value = '5.0';
+
+  document.querySelectorAll('#docEditOffDaysGroup .doc-off-day').forEach(cb => {
+    cb.checked = (cb.value === 'Sun');
+  });
 
   const delBtn = document.getElementById('docModalDeleteBtn');
   if (delBtn) delBtn.classList.add('hidden');
