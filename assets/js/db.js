@@ -177,6 +177,76 @@
   }
 
   const MONTH_NAMES = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const DAY_KEYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const CLINIC_TIME_SLOTS = [
+    '8:30 AM', '9:15 AM', '10:00 AM', '10:45 AM', '11:30 AM',
+    '1:00 PM', '1:45 PM', '2:30 PM', '3:15 PM', '4:00 PM',
+    '4:45 PM', '5:30 PM', '6:15 PM', '7:00 PM'
+  ];
+
+  function createDefaultWeeklySchedule() {
+    return {
+      Mon: { active: true, start: '8:30 AM', end: '7:00 PM' },
+      Tue: { active: true, start: '8:30 AM', end: '7:00 PM' },
+      Wed: { active: true, start: '8:30 AM', end: '7:00 PM' },
+      Thu: { active: true, start: '8:30 AM', end: '7:00 PM' },
+      Fri: { active: true, start: '8:30 AM', end: '7:00 PM' },
+      Sat: { active: true, start: '8:30 AM', end: '7:00 PM' },
+      Sun: { active: false, start: '8:30 AM', end: '7:00 PM' }
+    };
+  }
+
+  function parseTimeToMinutes(t) {
+    const norm = normalizeTimeSlot(t);
+    const m = norm.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/);
+    if (!m) return -1;
+    let h = Number(m[1]);
+    const min = Number(m[2]);
+    const ap = m[3];
+    if (ap === 'PM' && h !== 12) h += 12;
+    if (ap === 'AM' && h === 12) h = 0;
+    return h * 60 + min;
+  }
+
+  function getDayKeyFromDate(dateStr, isoDate) {
+    const iso = String(isoDate || '').trim();
+    const isoMatch = iso.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (isoMatch) {
+      const dt = new Date(Number(isoMatch[1]), Number(isoMatch[2]) - 1, Number(isoMatch[3]));
+      if (!isNaN(dt.getTime())) return DAY_KEYS[dt.getDay()];
+    }
+    const raw = String(dateStr || '').trim();
+    const dayPrefix = raw.match(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/i);
+    if (dayPrefix) {
+      const lower = dayPrefix[1].toLowerCase();
+      return DAY_KEYS.find(k => k.toLowerCase() === lower) || '';
+    }
+    const rawIso = raw.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (rawIso) {
+      const dt = new Date(Number(rawIso[1]), Number(rawIso[2]) - 1, Number(rawIso[3]));
+      if (!isNaN(dt.getTime())) return DAY_KEYS[dt.getDay()];
+    }
+    return '';
+  }
+
+  function normalizeDoctorSchedule(doc) {
+    const def = createDefaultWeeklySchedule();
+    const src = (doc && doc.schedule && typeof doc.schedule === 'object') ? doc.schedule : {};
+    const out = {};
+    DAY_KEYS.forEach(day => {
+      const row = src[day];
+      if (row && typeof row === 'object') {
+        out[day] = {
+          active: row.active !== false,
+          start: row.start ? normalizeTimeSlot(row.start) : def[day].start,
+          end: row.end ? normalizeTimeSlot(row.end) : def[day].end
+        };
+      } else {
+        out[day] = Object.assign({}, def[day]);
+      }
+    });
+    return out;
+  }
 
   function normalizeDoctorBase(name) {
     return String(name || '').split(',')[0].trim().toLowerCase();
@@ -599,8 +669,15 @@
         ]);
       } catch (e) {}
 
-      // Prevent double booking of the same doctor + date + time slot
+      // Prevent booking on a doctor's off day / outside working hours
       const targetDate = apptData.appointmentDate || apptData.date;
+      if (targetDate && apptData.time && apptData.doctor && !this.isDoctorAvailableAt(apptData.doctor, targetDate, apptData.time, apptData.isoDate)) {
+        const unavailErr = new Error('The selected specialist is not available on this day or time.');
+        unavailErr.code = 'DOCTOR_UNAVAILABLE';
+        throw unavailErr;
+      }
+
+      // Prevent double booking of the same doctor + date + time slot
       if (targetDate && apptData.time && this.isSlotBooked(targetDate, apptData.time, apptData.doctor, apptData.isoDate)) {
         const conflictErr = new Error('This date and time slot has already been booked by another patient.');
         conflictErr.code = 'SLOT_ALREADY_BOOKED';
@@ -732,6 +809,94 @@
       }
     },
 
+    findDoctor: function(doctorNameOrId) {
+      if (!doctorNameOrId) return null;
+      if (typeof doctorNameOrId === 'object') return doctorNameOrId;
+      const target = String(doctorNameOrId).trim().toLowerCase();
+      const targetBase = normalizeDoctorBase(doctorNameOrId);
+      return this.getDoctors().find(d =>
+        (d.id && String(d.id).toLowerCase() === target) ||
+        String(d.name || '').trim().toLowerCase() === target ||
+        normalizeDoctorBase(d.name || d.fullName) === targetBase
+      ) || null;
+    },
+
+    getDoctorSchedule: function(doctorNameOrObj) {
+      const doc = this.findDoctor(doctorNameOrObj);
+      return normalizeDoctorSchedule(doc);
+    },
+
+    isDoctorWorkingOnDay: function(doctorNameOrObj, dateStr, isoDate) {
+      const doc = this.findDoctor(doctorNameOrObj);
+      const dayKey = getDayKeyFromDate(dateStr, isoDate);
+      const nameStr = typeof doctorNameOrObj === 'string' ? doctorNameOrObj : (doc?.name || '');
+
+      if (normalizeDoctorBase(nameStr).includes('first available')) {
+        const docs = this.getDoctors();
+        const anyWorking = docs.some(d => {
+          const st = String(d.status || 'On Duty').toLowerCase();
+          if (st === 'leave' || st === 'on leave') return false;
+          if (!dayKey) return true;
+          const sched = normalizeDoctorSchedule(d);
+          return sched[dayKey] && sched[dayKey].active;
+        });
+        return anyWorking
+          ? { available: true, reason: 'Available', start: '8:30 AM', end: '7:00 PM', dayKey }
+          : { available: false, reason: 'Closed', dayKey };
+      }
+
+      if (doc) {
+        const st = String(doc.status || 'On Duty').toLowerCase();
+        if (st === 'leave' || st === 'on leave') {
+          return { available: false, reason: 'On Leave', dayKey };
+        }
+      }
+
+      if (!dayKey) {
+        return { available: true, reason: 'Available', start: '8:30 AM', end: '7:00 PM', dayKey: '' };
+      }
+
+      const sched = normalizeDoctorSchedule(doc);
+      const dayCfg = sched[dayKey];
+      if (!dayCfg || !dayCfg.active) {
+        return { available: false, reason: dayKey === 'Sun' ? 'Closed' : 'Off Day', dayKey };
+      }
+      return { available: true, reason: 'Available', start: dayCfg.start, end: dayCfg.end, dayKey };
+    },
+
+    isDoctorAvailableAt: function(doctorNameOrObj, dateStr, timeStr, isoDate) {
+      const dayStatus = this.isDoctorWorkingOnDay(doctorNameOrObj, dateStr, isoDate);
+      if (!dayStatus.available) return false;
+      const nameStr = typeof doctorNameOrObj === 'string' ? doctorNameOrObj : (doctorNameOrObj?.name || '');
+
+      if (normalizeDoctorBase(nameStr).includes('first available')) {
+        const dayKey = dayStatus.dayKey;
+        return this.getDoctors().some(d => {
+          const st = String(d.status || 'On Duty').toLowerCase();
+          if (st === 'leave' || st === 'on leave') return false;
+          const sched = normalizeDoctorSchedule(d);
+          const cfg = dayKey ? sched[dayKey] : { active: true, start: '8:30 AM', end: '7:00 PM' };
+          if (!cfg || !cfg.active) return false;
+          const tMin = parseTimeToMinutes(timeStr);
+          const sMin = parseTimeToMinutes(cfg.start);
+          const eMin = parseTimeToMinutes(cfg.end);
+          return tMin >= 0 && sMin >= 0 && eMin >= 0 ? (tMin >= sMin && tMin <= eMin) : true;
+        });
+      }
+
+      const tMin = parseTimeToMinutes(timeStr);
+      const sMin = parseTimeToMinutes(dayStatus.start);
+      const eMin = parseTimeToMinutes(dayStatus.end);
+      if (tMin >= 0 && sMin >= 0 && eMin >= 0) {
+        return tMin >= sMin && tMin <= eMin;
+      }
+      return true;
+    },
+
+    CLINIC_TIME_SLOTS: CLINIC_TIME_SLOTS,
+    DAY_KEYS: DAY_KEYS,
+    createDefaultWeeklySchedule: createDefaultWeeklySchedule,
+
     isSlotBooked: function(dateStr, timeStr, doctorName, isoDate) {
       const targetTime = normalizeTimeSlot(timeStr);
       const targetDate = extractDateInfo(dateStr, isoDate);
@@ -754,10 +919,10 @@
       if (!targetDocBase) return true;
 
       if (isFirstAvail) {
-        const onDutyDocs = this.getDoctors().filter(d => String(d.status || 'On Duty').toLowerCase() !== 'leave' && String(d.status || '').toLowerCase() !== 'on leave');
-        if (onDutyDocs.length === 0) return matchingTimeAppts.length > 0;
+        const availableDocs = this.getDoctors().filter(d => this.isDoctorAvailableAt(d, dateStr, timeStr, isoDate));
+        if (availableDocs.length === 0) return true;
         const bookedDocBases = new Set(matchingTimeAppts.map(a => normalizeDoctorBase(a.doctor)));
-        return onDutyDocs.every(d => bookedDocBases.has(normalizeDoctorBase(d.name || d.fullName)));
+        return availableDocs.every(d => bookedDocBases.has(normalizeDoctorBase(d.name || d.fullName)));
       }
 
       return matchingTimeAppts.some(a => normalizeDoctorBase(a.doctor) === targetDocBase);
